@@ -14,12 +14,15 @@ importers:
       '@brillout/docpress':
         specifier: workspace:^
         version: link:src
+      '@brillout/release-me':
+        specifier: ^0.5.16
+        version: 0.5.16(conventional-commits-filter@5.0.0)
       '@brillout/test-e2e':
         specifier: ^0.6.20
         version: 0.6.20
       playwright-chromium:
-        specifier: 1.57.0
-        version: 1.57.0
+        specifier: 1.65.1
+        version: 1.65.1
       prettier:
         specifier: ^2.8.7
         version: 2.8.8
@@ -124,9 +127,6 @@ importers:
         specifier: ^5.0.0
         version: 5.0.0
     devDependencies:
-      '@brillout/release-me':
-        specifier: ^0.4.19
-        version: 0.4.19(conventional-commits-filter@5.0.0)
       '@types/hast':
         specifier: ^3.0.4
         version: 3.0.4
@@ -468,8 +468,8 @@ packages:
   '@brillout/picocolors@1.0.30':
     resolution: {integrity: sha512-xJjdgyN1H0qh2nB2xlzazIipiDixuUd9oD5msh/Qv5bXJG9j8MSD/m4lREt6Z10ej6FF31b8vB4tdT7lDUbiyA==}
 
-  '@brillout/release-me@0.4.19':
-    resolution: {integrity: sha512-CzjnRWP8/lXdbe/VTM5Koy5rVIshA9CI8fBq55LpYVviKzmygH6gGfKsRu8pAt4dFh7QW5zTbxQkXORdRDUdbw==}
+  '@brillout/release-me@0.5.16':
+    resolution: {integrity: sha512-7OE8RtTQrLK9atZem4Kw1HE784XQhgv6HP7L+v+BjxPqQGlAN1zjJJvD1p6T9Xwt+p51MsWAD0drVLM1F1xSoQ==}
     hasBin: true
 
   '@brillout/shiki-transformers@4.0.2':
@@ -2087,14 +2087,14 @@ packages:
     resolution: {integrity: sha512-o8mkY4E/+LNUf6LzX96ht6k6CEDi65k9G2rjMtBe9Oo+VPKSvl+0GKHuH/AlG+GA5LPG/i5hrekkxUc3s2HU+Q==}
     hasBin: true
 
-  playwright-chromium@1.57.0:
-    resolution: {integrity: sha512-GCVVTbmIDrZuBxWYoQ70rehRXMb3Q7ccENe63a+rGTWwypeVAgh/DD5o5QQ898oer5pdIv3vGINUlEkHtOZQEw==}
-    engines: {node: '>=18'}
+  playwright-chromium@1.65.1:
+    resolution: {integrity: sha512-XsGj9GBKk20UQVlwjbiSmArmTfNTrqbEw5SzTnV3J1uQCztQRsiPScSdiC2KoYuN3ItTN8/+IciM9/t/e9GctA==}
+    engines: {node: '>=20'}
     hasBin: true
 
-  playwright-core@1.57.0:
-    resolution: {integrity: sha512-agTcKlMw/mjBWOnD6kFZttAAGHgi/Nw0CZ2o6JqWSbMlI219lAFLZZCyqByTsvVAJq5XA5H8cA6PrvBRpBWEuQ==}
-    engines: {node: '>=18'}
+  playwright-core@1.65.1:
+    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
+    engines: {node: '>=20'}
     hasBin: true
 
   pngjs@6.0.0:
@@ -2915,7 +2915,7 @@ snapshots:
 
   '@brillout/picocolors@1.0.30': {}
 
-  '@brillout/release-me@0.4.19(conventional-commits-filter@5.0.0)':
+  '@brillout/release-me@0.5.16(conventional-commits-filter@5.0.0)':
     dependencies:
       '@brillout/picocolors': 1.0.30
       commander: 11.1.0
@@ -2939,7 +2939,7 @@ snapshots:
       esbuild: 0.23.1
       fast-glob: 3.3.3
       pixelmatch: 5.3.0
-      playwright-chromium: 1.57.0
+      playwright-chromium: 1.65.1
       pngjs: 6.0.0
       source-map-support: 0.5.21
       strip-ansi: 6.0.1
@@ -4677,11 +4677,11 @@ snapshots:
     dependencies:
       pngjs: 6.0.0
 
-  playwright-chromium@1.57.0:
+  playwright-chromium@1.65.1:
     dependencies:
-      playwright-core: 1.57.0
+      playwright-core: 1.65.1
 
-  playwright-core@1.57.0: {}
+  playwright-core@1.65.1: {}
 
   pngjs@6.0.0: {}
 

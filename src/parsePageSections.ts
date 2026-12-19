@@ -125,7 +125,7 @@ function buildPageSection(
     pageSectionId = baseId
     assignedIds.add(baseId)
   } else {
-    let suffix = 2
+    let suffix = 1
     while (reservedIds.has(`${baseId}-${suffix}`) || assignedIds.has(`${baseId}-${suffix}`)) suffix++
     pageSectionId = `${baseId}-${suffix}`
     assignedIds.add(pageSectionId)

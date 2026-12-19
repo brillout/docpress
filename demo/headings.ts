@@ -102,7 +102,6 @@ const headings: HeadingDefinition[] = [
     title: 'API',
     titleIcon: iconGear,
     color: '#80c1db',
-    menuModalFullWidth: true,
   },
   {
     level: 4,
@@ -142,7 +141,6 @@ const headings: HeadingDefinition[] = [
     title: 'Blog',
     titleIcon: iconLoudspeaker,
     color: '#ff4343',
-    menuModalFullWidth: true,
   },
   {
     level: 2,

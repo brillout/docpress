@@ -384,22 +384,6 @@ function NavHeadStart({ hasCategoryInBar, hideNavHeadLogo }: { hasCategoryInBar:
   return hideNavHeadLogo ? null : <NavHeadLogo />
 }
 
-function getNavHeadDocsUrl({
-  hasSeveralCategories,
-  isLandingPage,
-  docsUrlSetting,
-  firstCategoryPageUrl,
-}: {
-  hasSeveralCategories: boolean
-  isLandingPage: boolean
-  docsUrlSetting: string | undefined
-  firstCategoryPageUrl: string | undefined
-}): string | undefined {
-  // With category tabs, the landing page's "Docs" is a link into the docs, where the tabs take over (on desktop)
-  if (!hasSeveralCategories || !isLandingPage) return undefined
-  return docsUrlSetting ?? firstCategoryPageUrl
-}
-
 function NavHeadControls({
   algolia,
   darkMode,
@@ -463,8 +447,11 @@ function NavHead({
   const { isLandingPage } = pageContext.resolved
   const hasNavMaxWidth = navMaxWidth !== undefined && navMaxWidth > 0
   const hasTopNavigation = topNavigation !== undefined && topNavigation !== null && topNavigation !== false
-  const firstCategoryPageUrl = pageContext.resolved.categories.flatMap((category) => category.pages)[0]?.url
-  const docsUrl = getNavHeadDocsUrl({ hasSeveralCategories, isLandingPage, docsUrlSetting, firstCategoryPageUrl })
+  // With category tabs, the landing page's "Docs" links to the docs where the tabs take over on desktop
+  const docsUrl =
+    hasSeveralCategories && isLandingPage
+      ? (docsUrlSetting ?? pageContext.resolved.categories.find((c) => c.pages.length > 0)?.pages[0]?.url)
+      : undefined
   // The category tabs without `topNavigation`: the search centered in the bar, "Docs" next to it on the landing page
   // (the search doesn't move between the landing page and the docs)
   const isSearchCentered = hasNavMaxWidth && hasSeveralCategories && !hasTopNavigation && Boolean(algolia)
@@ -563,6 +550,37 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
   //   the page (GPU-composited scroll-driven transform on the header, native sticky flow on the sides, synced height).
   // - Once out of view mid-page, scrolling up/down plays through a 220ms reveal/hide via --nav-mid-reveal
   //   (initScrollDirection.ts).
+  // Shared side-column sticky rules nested inside each height media query's scope (700..899px and <700px)
+  const sideStickyRules = css`
+    .nav-left-sticky {
+      top: calc(var(--nav-head-sticky-offset) - max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
+      animation: dp-top-hide linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll(root);
+      animation-range: 0px var(--nav-hideable);
+      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+    }
+    .nav-left-height {
+      height: calc(
+        100vh - var(--nav-head-sticky-offset) + max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)) - var(--block-margin)
+      );
+      animation: dp-top-hide linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll(root);
+      animation-range: 0px var(--nav-hideable);
+      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+    }
+    .toc-rail-sticky {
+      top: calc(var(--nav-head-sticky-offset) - max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
+      max-height: calc(100vh - var(--nav-head-sticky-offset) + max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
+      animation: dp-fade-top linear both, dp-fade-bottom linear both, dp-top-hide linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll(self), scroll(self), scroll(root);
+      animation-range: 0 20px, calc(100% - 20px) 100%, 0px var(--nav-hideable);
+      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+    }
+  `
+
   style += css`
 .nav-left-sticky {
   position: sticky;
@@ -595,41 +613,15 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
   @media (${viewHeightTopBarStays}px <= height < ${viewHeightHeaderStays}px) {
     .has-category-tabs .doc-page:has(> .top-nav-sticky) {
       --nav-hideable: var(--nav-tabs-height, 0px);
-    }
-    .has-category-tabs .doc-page:has(> .top-nav-sticky) .category-tabs {
-      top: min(var(--nav-top-hide), var(--nav-mid-reveal));
-      animation: dp-top-hide-transform linear both, dp-top-hide linear both;
-      animation-duration: 1ms;
-      animation-timeline: scroll(root), scroll(root);
-      animation-range: 0px var(--nav-hideable), 0px var(--nav-hideable);
-      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
-    }
-    .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-sticky {
-      top: calc(var(--nav-head-sticky-offset) - max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
-      animation: dp-top-hide linear both;
-      animation-duration: 1ms;
-      animation-timeline: scroll(root);
-      animation-range: 0px var(--nav-hideable);
-      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
-    }
-    .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-height {
-      height: calc(
-        100vh - var(--nav-head-sticky-offset) + max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)) - var(--block-margin)
-      );
-      animation: dp-top-hide linear both;
-      animation-duration: 1ms;
-      animation-timeline: scroll(root);
-      animation-range: 0px var(--nav-hideable);
-      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
-    }
-    .has-category-tabs .doc-page:has(> .top-nav-sticky) .toc-rail-sticky {
-      top: calc(var(--nav-head-sticky-offset) - max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
-      max-height: calc(100vh - var(--nav-head-sticky-offset) + max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
-      animation: dp-fade-top linear both, dp-fade-bottom linear both, dp-top-hide linear both;
-      animation-duration: 1ms;
-      animation-timeline: scroll(self), scroll(self), scroll(root);
-      animation-range: 0 20px, calc(100% - 20px) 100%, 0px var(--nav-hideable);
-      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+      .category-tabs {
+        top: min(var(--nav-top-hide), var(--nav-mid-reveal));
+        animation: dp-top-hide-transform linear both, dp-top-hide linear both;
+        animation-duration: 1ms;
+        animation-timeline: scroll(root), scroll(root);
+        animation-range: 0px var(--nav-hideable), 0px var(--nav-hideable);
+        transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+      }
+      ${sideStickyRules}
     }
     html.nav-revealed:not(:has(.nav-head-category:focus-visible)) .has-category-tabs .doc-page:has(> .top-nav-sticky) .category-tabs,
     html.nav-revealed:not(:has(.nav-head-category:focus-visible)) .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-sticky,
@@ -651,7 +643,7 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
       --nav-mid-reveal: var(--nav-hideable);
       transition: none;
     }
-    html:not(.nav-at-top):is(.nav-hidden, :has(.nav-head-category:focus-visible)):not(:has(.category-tabs a:focus-visible)) {
+    html.nav-past-top:is(.nav-hidden, :has(.nav-head-category:focus-visible)):not(:has(.category-tabs a:focus-visible)) {
       .has-category-tabs {
         --nav-tabs-shown-height: 0px;
       }
@@ -665,14 +657,13 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
         }
       }
     }
-    html.nav-at-top .top-nav-sticky .nav-head-category:focus-visible {
+    html:not(.nav-past-top) .top-nav-sticky .nav-head-category:focus-visible {
       opacity: 1;
       visibility: visible;
     }
   }
   @media (height < ${viewHeightTopBarStays}px) {
-    .doc-page:has(> .top-nav-sticky),
-    .landing-page:has(> .top-nav-sticky) {
+    .doc-page:has(> .top-nav-sticky) {
       --nav-hideable: var(--nav-head-sticky-offset);
     }
     .top-nav-sticky > .nav-head,
@@ -685,32 +676,8 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
       animation-range: 0px var(--nav-hide-by), 0px var(--nav-hide-by);
       transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
     }
-    .top-nav-sticky ~ * .nav-left-sticky {
-      top: calc(var(--nav-head-sticky-offset) - max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
-      animation: dp-top-hide linear both;
-      animation-duration: 1ms;
-      animation-timeline: scroll(root);
-      animation-range: 0px var(--nav-hideable);
-      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
-    }
-    .top-nav-sticky ~ * .nav-left-height {
-      height: calc(
-        100vh - var(--nav-head-sticky-offset) + max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)) - var(--block-margin)
-      );
-      animation: dp-top-hide linear both;
-      animation-duration: 1ms;
-      animation-timeline: scroll(root);
-      animation-range: 0px var(--nav-hideable);
-      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
-    }
-    .top-nav-sticky ~ * .toc-rail-sticky {
-      top: calc(var(--nav-head-sticky-offset) - max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
-      max-height: calc(100vh - var(--nav-head-sticky-offset) + max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
-      animation: dp-fade-top linear both, dp-fade-bottom linear both, dp-top-hide linear both;
-      animation-duration: 1ms;
-      animation-timeline: scroll(self), scroll(self), scroll(root);
-      animation-range: 0 20px, calc(100% - 20px) 100%, 0px var(--nav-hideable);
-      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+    .top-nav-sticky ~ * {
+      ${sideStickyRules}
     }
     html.nav-revealed .top-nav-sticky > .nav-head,
     html.nav-revealed .top-nav-sticky > .category-tabs {

@@ -5,9 +5,7 @@ export { initTooltipGroup }
 const showDelay = 350
 const resetDelay = 300
 
-function initTooltipGroup(): () => void {
-  const controller = new AbortController()
-  const { signal } = controller
+function initTooltipGroup(): void {
   let showTimer: ReturnType<typeof setTimeout> | undefined
   let resetTimer: ReturnType<typeof setTimeout> | undefined
   document.addEventListener(
@@ -32,7 +30,7 @@ function initTooltipGroup(): () => void {
         resetTimer = setTimeout(() => row.removeAttribute('data-tooltip-instant'), resetDelay)
       }
     },
-    { passive: true, signal },
+    { passive: true },
   )
   // The pointer left the window
   document.addEventListener(
@@ -42,11 +40,6 @@ function initTooltipGroup(): () => void {
       clearTimeout(showTimer)
       document.querySelector('.nav-head')?.removeAttribute('data-tooltip-instant')
     },
-    { passive: true, signal },
+    { passive: true },
   )
-  return () => {
-    clearTimeout(showTimer)
-    clearTimeout(resetTimer)
-    controller.abort()
-  }
 }

@@ -19,9 +19,7 @@ function wheelDeltaPx(ev: WheelEvent): number {
   return ev.deltaY
 }
 
-function initScrollDirection(): () => void {
-  const controller = new AbortController()
-  const { signal } = controller
+function initScrollDirection(): void {
   const state: {
     anchorY: number
     isRevealed: boolean
@@ -51,11 +49,12 @@ function initScrollDirection(): () => void {
 
   const syncClasses = (scrollY: number) => {
     const root = document.documentElement
-    const hidden = state.hideable > 0 && scrollY >= state.hideable && !state.isRevealed
+    const pastTop = state.hideable > 0 && scrollY >= state.hideable
+    const hidden = pastTop && !state.isRevealed
     root.classList.toggle('nav-at-top', scrollY <= 0)
+    root.classList.toggle('nav-past-top', pastTop)
     root.classList.toggle('nav-revealed', state.isRevealed)
     root.classList.toggle('nav-hidden', hidden)
-    root.classList.toggle('scrolled-down', hidden)
   }
 
   const settleScrollClasses = (scrollY: number) => {
@@ -195,15 +194,10 @@ function initScrollDirection(): () => void {
   }
 
   syncClasses(state.anchorY)
-  window.addEventListener('wheel', onWheel, { passive: true, signal })
-  window.addEventListener('keydown', onKeyDown, { passive: true, signal })
-  window.addEventListener('resize', onResize, { passive: true, signal })
-  window.addEventListener('scroll', onScroll, { passive: true, signal })
-  window.addEventListener('dp:scroll-suppress', onSuppress, { signal })
-  window.addEventListener('dp:scroll-to-top', onScrollToTop, { signal })
-
-  return () => {
-    clearNaturalTopTimer()
-    controller.abort()
-  }
+  window.addEventListener('wheel', onWheel, { passive: true })
+  window.addEventListener('keydown', onKeyDown, { passive: true })
+  window.addEventListener('resize', onResize, { passive: true })
+  window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('dp:scroll-suppress', onSuppress)
+  window.addEventListener('dp:scroll-to-top', onScrollToTop)
 }

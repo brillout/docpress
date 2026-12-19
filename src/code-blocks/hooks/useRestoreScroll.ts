@@ -25,14 +25,12 @@ function useRestoreScroll(deps: React.DependencyList) {
     if (delta !== 0) {
       window.dispatchEvent(new Event('dp:scroll-suppress'))
       window.scrollBy(0, delta)
-      window.dispatchEvent(new Event('dp:scroll-suppress'))
     }
 
     prevPositionRef.current = null
   }, deps)
 
   const setPrevPosition = (el: Element) => {
-    window.dispatchEvent(new Event('dp:scroll-suppress'))
     prevPositionRef.current = { top: el.getBoundingClientRect().top, el }
   }
 

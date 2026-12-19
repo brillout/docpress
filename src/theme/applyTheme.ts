@@ -9,7 +9,7 @@ type ThemePreference = 'light' | 'dark' | 'system'
 
 const themeState = getGlobalObject<{
   preferenceInMemory?: ThemePreference
-  controller?: AbortController
+  isListening?: true
 }>('applyTheme.ts', {})
 
 // Inlined in <head> (`applyTheme_SSR`), so that the page is painted with the right appearance: no flash of the wrong theme.
@@ -65,23 +65,13 @@ function switchTheme() {
   void document.startViewTransition(apply).finished.finally(done)
 }
 
-function initThemeListener(): () => void {
-  if (themeState.controller) return () => themeState.controller?.abort()
-  const controller = new AbortController()
-  themeState.controller = controller
-  const { signal } = controller
+function initThemeListener(): void {
+  if (themeState.isListening) return
+  themeState.isListening = true
   // Follow the OS while the preference is `system`
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', switchTheme, { signal })
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', switchTheme)
   // Keep other tabs in sync (`key === null` => the storage was cleared)
-  window.addEventListener(
-    'storage',
-    (ev) => {
-      if (ev.key === 'docpress:theme' || ev.key === null) switchTheme()
-    },
-    { signal },
-  )
-  return () => {
-    controller.abort()
-    themeState.controller = undefined
-  }
+  window.addEventListener('storage', (ev) => {
+    if (ev.key === 'docpress:theme' || ev.key === null) switchTheme()
+  })
 }

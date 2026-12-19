@@ -27,7 +27,7 @@ function installSectionUrlHashs() {
         // The browser doesn't jump if hash doesn't change
         jumpToSection()
         // Where the copy-link icon is shown (heading.css)
-        if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) copyLink(heading)
+        if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) void copyLink(heading)
       },
       { signal: controller.signal },
     )
@@ -71,10 +71,7 @@ function jumpToSection() {
 
 // Shown for 2s after the last copy
 const copiedTimeouts = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>()
-function copyLink(heading: HTMLElement) {
-  void writeClipboardText(heading)
-}
-async function writeClipboardText(heading: HTMLElement) {
+async function copyLink(heading: HTMLElement) {
   // Clipboard API is unavailable on non-secure origins (e.g. plain HTTP)
   if (!window.isSecureContext) return
   try {

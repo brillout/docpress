@@ -501,12 +501,16 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
       ).join('; ')
     await openAtScroll(featuresURL, 'short', 50)
     await expectHeaderRows('-50; 13')
+    expect(await getSideTops()).toBe('57; 57')
     await scrollTo(1200)
     await expectHeaderRows(headerHidden)
     expect(await getSideTops()).toBe('0; 0')
     await scrollTo(1199)
     await expectHeaderRows(headerShown)
     expect(await getSideTops()).toBe('107; 107')
+    await scrollTo(1500)
+    await expectHeaderRows(headerHidden)
+    expect(await getSideTops()).toBe('0; 0')
   })
 
   test(`${featuresURL} - the top bar names the category while the category tabs are hidden, and nothing else in it moves`, async () => {
@@ -527,7 +531,7 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     expect(await getBarRects()).toBe(barRects)
     await autoRetry(
       async () => {
-        expect(await isScrolledDown()).toBe(true)
+        expect(await isNavHidden()).toBe(true)
         expect(await getBarRects()).toBe(barRects)
         expect(await getCategory()).toBe('visible, opacity 1')
       },
@@ -540,13 +544,13 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
 
   test(`${featuresURL} - the top bar's category fades out as the category tabs come back`, async () => {
     await openAtScroll(featuresURL, 'laptop', 1200)
-    await autoRetry(async () => expect(await isScrolledDown()).toBe(true), { timeout: 5 * 1000 })
+    await autoRetry(async () => expect(await isNavHidden()).toBe(true), { timeout: 5 * 1000 })
     // A fade that outlasts the test
     await page.addStyleTag({ content: ':root { --dp-duration-reveal: 60s; }' })
     await scrollTo(1199)
     await autoRetry(
       async () => {
-        expect(await isScrolledDown()).toBe(false)
+        expect(await isNavHidden()).toBe(false)
         const { visibility, opacity } = await getNavHeadCategoryStyle()
         expect(visibility).toBe('visible')
         expect(opacity).toMatch(fadingOpacityRe)
@@ -560,12 +564,12 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     // Shown and hidden at once
     await page.addStyleTag({ content: ':root { --dp-duration-reveal: 0s; }' })
     await scrollTo(1200)
-    await autoRetry(async () => expect(await isScrolledDown()).toBe(true), { timeout: 5 * 1000 })
+    await autoRetry(async () => expect(await isNavHidden()).toBe(true), { timeout: 5 * 1000 })
     await page.focus('.nav-head-logo')
     await page.keyboard.press('Tab')
     expect(await page.evaluate(() => document.activeElement?.className ?? '')).toContain('nav-head-category')
     await page.keyboard.press('ArrowUp')
-    await autoRetry(async () => expect(await isScrolledDown()).toBe(false), { timeout: 5 * 1000 })
+    await autoRetry(async () => expect(await isNavHidden()).toBe(false), { timeout: 5 * 1000 })
     // A hidden element loses the focus on the next frame
     await waitTwoFrames()
     const [isFocused, style] = await Promise.all([
@@ -623,22 +627,13 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     )
   })
 
-  test(`${featuresURL} - the header hides on scroll down and comes back on scroll up`, async () => {
-    await openAtScroll(featuresURL, 'short', 1200)
-    await expectHeaderRows(headerHidden)
-    await scrollTo(1199)
-    await expectHeaderRows(headerShown)
-    await scrollTo(1500)
-    await expectHeaderRows(headerHidden)
-  })
-
   test(`${featuresURL} - the header stays on a viewport tall enough for it`, async () => {
     await open(featuresURL, 'desktop')
     // Hidden at once
     await page.addStyleTag({ content: ':root { --dp-duration-reveal: 0s; }' })
     await scrollTo(1200)
     await waitTwoFrames()
-    expect(await isScrolledDown()).toBe(false)
+    expect(await isNavHidden()).toBe(false)
     await expectHeaderRows(headerShown)
   })
 
@@ -649,7 +644,7 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     await scrollTo(1200)
     await autoRetry(
       async () => {
-        expect(await isScrolledDown()).toBe(true)
+        expect(await isNavHidden()).toBe(true)
         // The page, not the header
         expect((await getStripHeaderHits(stripYs)).join()).toBe('')
       },
@@ -801,8 +796,8 @@ async function openWithKeyboard(focused: string) {
 async function scrollTo(y: number) {
   await page.evaluate((y) => window.scrollTo(0, y), y)
 }
-async function isScrolledDown() {
-  return await page.evaluate(() => document.documentElement.classList.contains('scrolled-down'))
+async function isNavHidden() {
+  return await page.evaluate(() => document.documentElement.classList.contains('nav-hidden'))
 }
 // Rendered viewport tops (`getBoundingClientRect().top`) of `.nav-head` (63px) and `.category-tabs` (44px)
 const headerHidden = '-108; -45'

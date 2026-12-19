@@ -1,6 +1,7 @@
 export { toggleMenuModal }
 export { closeMenuModal }
 export { closeMenuModalAndFocusToggle }
+export { initMenuModalCloseListeners }
 // Hover handling
 export { ignoreHoverOnTouchStart }
 export { openMenuModalOnMouseEnter }
@@ -211,6 +212,16 @@ function getCurrentMenuId(): null | number {
   const cls = Array.from(classList).find((cls) => cls.startsWith(prefix))
   if (!cls) return null
   return parseInt(cls.slice(prefix.length), 10)
+}
+
+function initMenuModalCloseListeners(): void {
+  window.addEventListener('scroll', closeMenuModal, { passive: true })
+  // Crossing the tablet breakpoint: it's another menu (a full-screen dialog, a dropdown)
+  window.matchMedia(`(width <= ${viewTablet}px)`).addEventListener('change', closeMenuModal)
+  // Keyboard focus leaving the top nav and the menu closes the menu (it would cover the focused element)
+  document.addEventListener('focusin', (ev) => {
+    if (ev.target instanceof Element && !ev.target.closest('.nav-head, #menu-modal-wrapper')) closeMenuModal()
+  })
 }
 
 function toggleMenuModal(menuId: number) {

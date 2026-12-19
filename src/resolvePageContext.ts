@@ -62,10 +62,11 @@ function resolvePageContext(pageContext: PageContextServer) {
     const navItemsPageSections = pageSectionsResolved
       .filter((pageSection) => pageSection.pageSectionLevel === 2)
       .map(pageSectionToNavItem)
-    navItemsAll = headingsResolved.map(headingToNavItem)
+    const hasTopNavigation = Boolean(config.topNavigation)
+    navItemsAll = headingsResolved.map((heading) => headingToNavItem(heading, hasTopNavigation))
     determineNavItemsColumnLayout(navItemsAll)
     if (isDetachedPage) {
-      navItemsDetached = [headingToNavItem(activeHeading), ...navItemsPageSections]
+      navItemsDetached = [headingToNavItem(activeHeading, hasTopNavigation), ...navItemsPageSections]
     } else {
       const activeHeadingIndex = navItemsAll.findIndex((navItem) => navItem.url === urlPathname)
       assert(activeHeadingIndex >= 0)
@@ -153,13 +154,14 @@ function getPageNavigation(headings: HeadingResolved[], urlPathname: string) {
   return { categories, breadcrumb, pagePrev, pageNext }
 }
 
-function headingToNavItem(heading: HeadingResolved | HeadingDetachedResolved): NavItem {
+function headingToNavItem(heading: HeadingResolved | HeadingDetachedResolved, hasTopNavigation: boolean): NavItem {
   return {
     level: heading.level,
     url: heading.url,
     title: heading.title,
     titleInNav: heading.titleInNav,
-    menuModalFullWidth: heading.menuModalFullWidth,
+    // Separate menu panels need custom topNavigation MenuToggles; without them every category stays in the Docs menu
+    menuModalFullWidth: hasTopNavigation ? heading.menuModalFullWidth : undefined,
     color: heading.color,
     titleIcon: heading.titleIcon,
   }
@@ -202,33 +204,25 @@ function getTitles(activeHeading: HeadingResolved | HeadingDetachedResolved, url
   return { documentTitle, isLandingPage, pageTitle }
 }
 
-function formatKnownUrls(
-  headingsResolved: HeadingResolved[],
-  headingsDetachedResolved: HeadingDetachedResolved[],
-): string {
-  return (
-    '\n' +
-    [...headingsResolved, ...headingsDetachedResolved]
-      .map((h) => h.url)
-      .filter((url): url is string => typeof url === 'string' && url !== '')
-      .sort((a, b) => a.localeCompare(b))
-      .map((url) => `  ${url}`)
-      .join('\n')
-  )
-}
-
 function getActiveHeading(
   headingsResolved: HeadingResolved[],
   headingsDetachedResolved: HeadingDetachedResolved[],
   urlPathname: string,
 ) {
-  const URLs = formatKnownUrls(headingsResolved, headingsDetachedResolved)
+  const URLs =
+    '\n' +
+    [...headingsResolved, ...headingsDetachedResolved]
+      .map((h) => h.url)
+      .filter(Boolean)
+      .sort()
+      .map((url) => `  ${url}`)
+      .join('\n')
   const errNotFound = `URL ${pc.bold(urlPathname)} not found in following URLs:${URLs}`
   const errFoundTwice = `URL ${pc.bold(urlPathname)} found twice in following URLs:${URLs}`
   let activeHeading: HeadingResolved | HeadingDetachedResolved | null = null
   let activeCategoryName = 'Miscellaneous'
   let headingCategory: string | undefined
-  assert(urlPathname !== '')
+  assert(urlPathname)
   for (const heading of headingsResolved) {
     if (heading.level === 1) {
       headingCategory = heading.title
@@ -236,24 +230,23 @@ function getActiveHeading(
     if (heading.url === urlPathname) {
       assertUsage(!activeHeading, errFoundTwice)
       activeHeading = heading
-      assert(headingCategory !== undefined && headingCategory !== '')
+      assert(headingCategory)
       activeCategoryName = headingCategory
       assert(heading.level === 2, { pageUrl: urlPathname, heading })
       break
     }
   }
   const isDetachedPage = !activeHeading
-  {
+  if (!activeHeading) {
     const found = headingsDetachedResolved.filter(({ url }) => urlPathname === url)
-    const [detached] = found
-    if (detached) {
+    if (found.length > 0) {
       assertUsage(found.length === 1, errFoundTwice)
       assertUsage(!activeHeading, errFoundTwice)
-      activeHeading = detached
+      activeHeading = found[0]!
     }
   }
   assertUsage(activeHeading, errNotFound)
-  if (activeHeading.category !== undefined && activeHeading.category !== '') activeCategoryName = activeHeading.category
+  if (activeHeading.category) activeCategoryName = activeHeading.category
   return { activeHeading, isDetachedPage, activeCategoryName }
 }
 

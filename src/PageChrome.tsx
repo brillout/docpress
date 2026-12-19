@@ -40,8 +40,7 @@ function CopyPageButton() {
         type="button"
         className="copy-page-button scale-on-press"
         onClick={() => {
-          const markdown = pageToMarkdown()
-          if (markdown !== undefined) void copy(markdown)
+          void copy(pageToMarkdown())
         }}
       >
         <CopyStatusIcon status={status} />

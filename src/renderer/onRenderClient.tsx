@@ -17,7 +17,7 @@ import { addScript } from '../utils/addScript.js'
 import { initThemeListener } from '../theme/applyTheme.js'
 import { initDocsearchFocusReturn } from '../docsearch/toggleDocsearchModal.js'
 import { initTooltipGroup } from '../tooltips.js'
-import { initScrollDirection } from '../initScrollDirection.js'
+import { initScrollDirection, refreshScrollDirection } from '../initScrollDirection.js'
 
 const globalObject = getGlobalObject<{
   root?: ReactDOM.Root
@@ -62,6 +62,7 @@ async function onRenderClient(pageContext: PageContextClient) {
 
   autoScrollNav(!pageContext.isHydration)
   installSectionUrlHashs()
+  refreshScrollDirection()
   setHydrationIsFinished()
   initGoogleAnalytics(pageContext)
   initUmami(pageContext)

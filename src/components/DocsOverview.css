@@ -192,30 +192,3 @@
     line-height: 1.2;
   }
 }
-.docs-overview-all {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 6px;
-  /* At the card's bottom, also when the card lists fewer pages than its neighbors */
-  margin-top: auto;
-  padding-top: 12px;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
-  color: var(--dp-color-muted);
-  transition: color var(--dp-duration) ease;
-  .docs-overview-arrow {
-    width: 14px;
-    height: 14px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      color: var(--dp-color-heading);
-      .docs-overview-arrow {
-        transform: translateX(3px);
-        color: currentColor;
-      }
-    }
-  }
-}

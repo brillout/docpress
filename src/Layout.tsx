@@ -119,7 +119,6 @@ function Layout({ children }: { children: React.ReactNode }) {
     Boolean(pageDesign?.hideMenuLeft) ||
     (navItemsDetached !== undefined && navItemsDetached.length <= 1)
 
-  // user decision 2026-10-30: the two-row header is the only design
   // The second row: the categories as tabs (doc pages, desktop), for a site with more than one category
   const hasSeveralCategories = pageContext.resolved.categories.length > 1
   const isCategoryTabsShown = hasSeveralCategories && !isLandingPage
@@ -550,6 +549,7 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
   //   the page (GPU-composited scroll-driven transform on the header, native sticky flow on the sides, synced height).
   // - Once out of view mid-page, scrolling up/down plays through a 220ms reveal/hide via --nav-mid-reveal
   //   (initScrollDirection.ts).
+  const sideTargets = '.nav-left-sticky, .nav-left-height, .toc-rail-sticky'
   // Shared side-column sticky rules nested inside each height media query's scope (700..899px and <700px)
   const sideStickyRules = css`
     .nav-left-sticky {
@@ -622,26 +622,20 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
         transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
       }
       ${sideStickyRules}
-    }
-    html.nav-revealed:not(:has(.nav-head-category:focus-visible)) .has-category-tabs .doc-page:has(> .top-nav-sticky) .category-tabs,
-    html.nav-revealed:not(:has(.nav-head-category:focus-visible)) .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-sticky,
-    html.nav-revealed:not(:has(.nav-head-category:focus-visible)) .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-height,
-    html.nav-revealed:not(:has(.nav-head-category:focus-visible)) .has-category-tabs .doc-page:has(> .top-nav-sticky) .toc-rail-sticky {
-      --nav-mid-reveal: var(--nav-hideable);
-    }
-    /* At scrollY <= 0, reset --nav-mid-reveal immediately (visually a no-op) so the next scroll down rides 1:1 from 0 */
-    html.nav-at-top .has-category-tabs .doc-page:has(> .top-nav-sticky) .category-tabs,
-    html.nav-at-top .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-sticky,
-    html.nav-at-top .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-height,
-    html.nav-at-top .has-category-tabs .doc-page:has(> .top-nav-sticky) .toc-rail-sticky {
-      transition: none;
-    }
-    html:has(.category-tabs a:focus-visible) .has-category-tabs .doc-page:has(> .top-nav-sticky) .category-tabs,
-    html:has(.category-tabs a:focus-visible) .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-sticky,
-    html:has(.category-tabs a:focus-visible) .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-height,
-    html:has(.category-tabs a:focus-visible) .has-category-tabs .doc-page:has(> .top-nav-sticky) .toc-rail-sticky {
-      --nav-mid-reveal: var(--nav-hideable);
-      transition: none;
+      .category-tabs,
+      ${sideTargets} {
+        html.nav-revealed:not(:has(.nav-head-category:focus-visible)) & {
+          --nav-mid-reveal: var(--nav-hideable);
+        }
+        /* At scrollY <= 0, reset --nav-mid-reveal immediately (visually a no-op) so the next scroll down rides 1:1 from 0 */
+        html.nav-at-top & {
+          transition: none;
+        }
+        html:has(.category-tabs a:focus-visible) & {
+          --nav-mid-reveal: var(--nav-hideable);
+          transition: none;
+        }
+      }
     }
     html.nav-past-top:is(.nav-hidden, :has(.nav-head-category:focus-visible)):not(:has(.category-tabs a:focus-visible)) {
       .has-category-tabs {
@@ -666,8 +660,7 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
     .doc-page:has(> .top-nav-sticky) {
       --nav-hideable: var(--nav-head-sticky-offset);
     }
-    .top-nav-sticky > .nav-head,
-    .top-nav-sticky > .category-tabs {
+    .top-nav-sticky > :is(.nav-head, .category-tabs) {
       --nav-hide-by: calc(var(--nav-hideable) + var(--block-margin));
       top: min(var(--nav-top-hide), var(--nav-mid-reveal));
       animation: dp-top-hide-transform linear both, dp-top-hide linear both;
@@ -675,36 +668,31 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
       animation-timeline: scroll(root), scroll(root);
       animation-range: 0px var(--nav-hide-by), 0px var(--nav-hide-by);
       transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+      html.nav-revealed & {
+        --nav-mid-reveal: var(--nav-hide-by);
+      }
+      html.nav-at-top & {
+        transition: none;
+      }
+      html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) & {
+        --nav-mid-reveal: var(--nav-hide-by);
+        transition: none;
+      }
     }
     .top-nav-sticky ~ * {
       ${sideStickyRules}
-    }
-    html.nav-revealed .top-nav-sticky > .nav-head,
-    html.nav-revealed .top-nav-sticky > .category-tabs {
-      --nav-mid-reveal: var(--nav-hide-by);
-    }
-    html.nav-revealed .top-nav-sticky ~ * .nav-left-sticky,
-    html.nav-revealed .top-nav-sticky ~ * .nav-left-height,
-    html.nav-revealed .top-nav-sticky ~ * .toc-rail-sticky {
-      --nav-mid-reveal: var(--nav-hideable);
-    }
-    html.nav-at-top .top-nav-sticky > .nav-head,
-    html.nav-at-top .top-nav-sticky > .category-tabs,
-    html.nav-at-top .top-nav-sticky ~ * .nav-left-sticky,
-    html.nav-at-top .top-nav-sticky ~ * .nav-left-height,
-    html.nav-at-top .top-nav-sticky ~ * .toc-rail-sticky {
-      transition: none;
-    }
-    html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) .top-nav-sticky > .nav-head,
-    html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) .top-nav-sticky > .category-tabs {
-      --nav-mid-reveal: var(--nav-hide-by);
-      transition: none;
-    }
-    html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) .top-nav-sticky ~ * .nav-left-sticky,
-    html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) .top-nav-sticky ~ * .nav-left-height,
-    html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) .top-nav-sticky ~ * .toc-rail-sticky {
-      --nav-mid-reveal: var(--nav-hideable);
-      transition: none;
+      ${sideTargets} {
+        html.nav-revealed & {
+          --nav-mid-reveal: var(--nav-hideable);
+        }
+        html.nav-at-top & {
+          transition: none;
+        }
+        html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) & {
+          --nav-mid-reveal: var(--nav-hideable);
+          transition: none;
+        }
+      }
     }
     html.nav-hidden:not(.menu-modal-show) .top-nav-sticky:not(:has(:focus-visible)) ~ * {
       --nav-head-shown-height: 0px;

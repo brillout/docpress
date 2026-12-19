@@ -185,7 +185,7 @@ let toggleLock:
     }
   | undefined
 function applyPendingMenuToggle() {
-  assert(toggleLock)
+  if (!toggleLock) return
   const { idCurrent, idToOpen: idNext } = toggleLock
   toggleLock = undefined
   if (idNext === idCurrent) return

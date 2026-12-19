@@ -37,7 +37,8 @@ function extractPageSections(code: string) {
   const pageSections: PageSection[] = []
   let isCodeBlock = false
   const entries: (string | ParsedHeadingLine)[] = []
-  const usedIds = new Set<string>()
+  const explicitIds = new Set<string>()
+  const reservedIds = new Set<string>()
 
   for (const line of code.split('\n')) {
     // Skip code blocks, e.g.
@@ -61,17 +62,24 @@ function extractPageSections(code: string) {
       continue
     }
     const parsed = parseHeadingLine(line)
-    if (parsed.customAnchor !== null) {
-      const customId = determineSectionUrlHash(parsed.customAnchor)
-      if (customId !== null) usedIds.add(customId)
+    const naturalId = determineSectionUrlHash(parsed.customAnchor ?? parsed.pageSectionTitle)
+    if (naturalId !== null) {
+      reservedIds.add(naturalId)
+      if (parsed.customAnchor !== null) explicitIds.add(naturalId)
     }
     entries.push(parsed)
   }
 
+  const assignedIds = new Set<string>()
   const codeNew = entries
     .map((entry) => {
       if (typeof entry === 'string') return entry
-      const { pageSectionId, pageSectionLevel, pageSectionTitle, headingHtml } = buildPageSection(entry, usedIds)
+      const { pageSectionId, pageSectionLevel, pageSectionTitle, headingHtml } = buildPageSection(
+        entry,
+        explicitIds,
+        reservedIds,
+        assignedIds,
+      )
       pageSections.push({ pageSectionId, pageSectionLevel, pageSectionTitle })
       return headingHtml
     })
@@ -102,7 +110,9 @@ function parseHeadingLine(line: string): ParsedHeadingLine {
 
 function buildPageSection(
   { pageSectionLevel, pageSectionTitle, customAnchor }: ParsedHeadingLine,
-  usedIds: Set<string>,
+  explicitIds: Set<string>,
+  reservedIds: Set<string>,
+  assignedIds: Set<string>,
 ): PageSection & { headingHtml: string } {
   const baseId = determineSectionUrlHash(customAnchor ?? pageSectionTitle)
   let pageSectionId: string | null
@@ -110,14 +120,15 @@ function buildPageSection(
     pageSectionId = null
   } else if (customAnchor !== null) {
     pageSectionId = baseId
-  } else if (!usedIds.has(baseId)) {
+    assignedIds.add(baseId)
+  } else if (!assignedIds.has(baseId) && !explicitIds.has(baseId)) {
     pageSectionId = baseId
-    usedIds.add(baseId)
+    assignedIds.add(baseId)
   } else {
     let suffix = 2
-    while (usedIds.has(`${baseId}-${suffix}`)) suffix++
+    while (reservedIds.has(`${baseId}-${suffix}`) || assignedIds.has(`${baseId}-${suffix}`)) suffix++
     pageSectionId = `${baseId}-${suffix}`
-    usedIds.add(pageSectionId)
+    assignedIds.add(pageSectionId)
   }
 
   const titleParsed = parseMarkdownMini(pageSectionTitle)

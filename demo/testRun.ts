@@ -505,7 +505,46 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     await scrollTo(1200)
     await expectHeaderRows(headerHidden)
     expect(await getSideTops()).toBe('0; 0')
-    await scrollTo(1199)
+    // Capture a mid-transition reveal frame: header bottom and both side tops move together instead of snapping
+    const midReveal = await page.evaluate(
+      () =>
+        new Promise<{ tabsBottom: number; navTop: number; tocTop: number }>((resolve, reject) => {
+          const style = document.createElement('style')
+          style.textContent = ':root { --dp-duration-reveal: 600ms; }'
+          document.head.appendChild(style)
+          const finish = (fn: () => void) => {
+            style.remove()
+            fn()
+          }
+          window.scrollTo(0, 1199)
+          const start = performance.now()
+          const sample = () => {
+            const tabs = document.querySelector('.category-tabs')
+            const nav = document.querySelector('#navigation-container')
+            const toc = document.querySelector('.toc-rail-sticky')
+            if (!tabs || !nav || !toc) return finish(() => reject(new Error('Missing layout elements')))
+            const tabsBottom = tabs.getBoundingClientRect().bottom
+            const navTop = nav.getBoundingClientRect().top
+            const tocTop = toc.getBoundingClientRect().top
+            if (tabsBottom > 15 && tabsBottom < 92) {
+              return finish(() => resolve({ tabsBottom, navTop, tocTop }))
+            }
+            if (performance.now() - start > 1500) {
+              return finish(() =>
+                reject(
+                  new Error(
+                    `No mid-reveal frame captured (tabsBottom=${tabsBottom}, navTop=${navTop}, tocTop=${tocTop})`,
+                  ),
+                ),
+              )
+            }
+            requestAnimationFrame(sample)
+          }
+          requestAnimationFrame(sample)
+        }),
+    )
+    expect(Math.abs(midReveal.navTop - midReveal.tabsBottom) <= 2).toBe(true)
+    expect(Math.abs(midReveal.tocTop - midReveal.tabsBottom) <= 2).toBe(true)
     await expectHeaderRows(headerShown)
     expect(await getSideTops()).toBe('107; 107')
     await scrollTo(1500)
@@ -544,7 +583,15 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
 
   test(`${featuresURL} - the top bar's category fades out as the category tabs come back`, async () => {
     await openAtScroll(featuresURL, 'laptop', 1200)
-    await autoRetry(async () => expect(await isNavHidden()).toBe(true), { timeout: 5 * 1000 })
+    await autoRetry(
+      async () => {
+        expect(await isNavHidden()).toBe(true)
+        const { visibility, opacity } = await getNavHeadCategoryStyle()
+        expect(visibility).toBe('visible')
+        expect(opacity).toBe('1')
+      },
+      { timeout: 5 * 1000 },
+    )
     // A fade that outlasts the test
     await page.addStyleTag({ content: ':root { --dp-duration-reveal: 60s; }' })
     await scrollTo(1199)

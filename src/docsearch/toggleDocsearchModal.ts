@@ -44,11 +44,19 @@ function initDocsearchFocusReturn(): void {
       const { activeElement } = document
       const isFocusLost = !activeElement || activeElement === document.body
       if (isFocusLost && focusedBefore) {
-        if (focusedBefore.isConnected && focusedBefore.checkVisibility({ visibilityProperty: true })) {
+        const isInMenu = Boolean(focusedBefore.closest('#menu-modal-wrapper'))
+        const isInClosedMenu = isInMenu && !document.documentElement.classList.contains('menu-modal-show')
+        if (
+          !isInClosedMenu &&
+          focusedBefore.isConnected &&
+          focusedBefore.checkVisibility({ visibilityProperty: true })
+        ) {
           focusedBefore.focus({ preventScroll: true })
-        } else if (focusedBefore.closest('#menu-modal-wrapper')) {
-          const toggleEl = document.querySelector<HTMLElement>('.nav-head-menu-toggle, .menu-toggle')
-          if (toggleEl?.checkVisibility({ visibilityProperty: true })) toggleEl.focus({ preventScroll: true })
+        } else if (isInMenu) {
+          const toggleEl = Array.from(
+            document.querySelectorAll<HTMLElement>('.nav-head-menu-toggle, .menu-toggle'),
+          ).find((el) => el.checkVisibility({ visibilityProperty: true }))
+          toggleEl?.focus({ preventScroll: true })
         }
       }
     }

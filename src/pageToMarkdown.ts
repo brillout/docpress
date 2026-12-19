@@ -1,6 +1,7 @@
 export { pageToMarkdown }
 
 import { isPlainText } from './code-blocks/components/Pre.js'
+import { assert } from './utils/client.js'
 
 const headingTagRe = /^H[1-6]$/
 const trailingSpacesRe = /\s+$/
@@ -9,10 +10,9 @@ const trailingNewlineRe = /\n$/
 // The page as Markdown, e.g. to paste it into an LLM. From what's rendered, not from the MDX source: links have their
 // titles and absolute URLs, a code block with choices has the selected one, components are rendered, and there's no UI
 // (buttons, dropdowns, icons).
-function pageToMarkdown(): string | undefined {
+function pageToMarkdown(): string {
   const content = document.querySelector('.page-content')
-  // Landing or custom pages without .page-content have no doc body to export
-  if (!content) return undefined
+  assert(content)
   const titleEl = content.querySelector('.page-header h1')
   const title = titleEl ? titleEl.textContent.trim() : undefined
   const blocks = [

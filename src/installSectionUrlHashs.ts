@@ -1,36 +1,27 @@
 export { installSectionUrlHashs }
 
-import { assert, getGlobalObject } from './utils/client.js'
-
-const hashListenerState = getGlobalObject<{ controller?: AbortController }>('installSectionUrlHashs.ts', {})
+import { assert } from './utils/client.js'
 
 // TO-DO/eventually: use React instead of manually installing click handlers?
 function installSectionUrlHashs() {
-  hashListenerState.controller?.abort()
   {
     const isLandingPage = window.location.pathname === '/'
     const isDocPage = !!document.querySelector('.doc-page')
     assert(isLandingPage !== isDocPage)
     if (!isDocPage) return
   }
-  const controller = new AbortController()
-  hashListenerState.controller = controller
   const headings = [...Array.from(document.querySelectorAll('h2')), ...Array.from(document.querySelectorAll('h3'))]
   headings.forEach((heading) => {
     if (!heading.id) return
     const urlHash = '#' + heading.id
     assertNavLink(urlHash, heading)
-    heading.addEventListener(
-      'click',
-      () => {
-        window.location.hash = urlHash
-        // The browser doesn't jump if hash doesn't change
-        jumpToSection()
-        // Where the copy-link icon is shown (heading.css)
-        if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) void copyLink(heading)
-      },
-      { signal: controller.signal },
-    )
+    heading.onclick = () => {
+      window.location.hash = urlHash
+      // The browser doesn't jump if hash doesn't change
+      jumpToSection()
+      // Where the copy-link icon is shown (heading.css)
+      if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) void copyLink(heading)
+    }
   })
 
   /* Let browser restore previous scroll

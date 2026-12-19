@@ -1,10 +1,17 @@
 export { initScrollDirection }
+export { refreshScrollDirection }
 
 // Top 0..--nav-hideable rides scroll 1:1 in CSS; past it, scrolling up/down toggles a 220ms reveal/hide.
 const scrollDeadzone = 1
 const wheelGestureGapMs = 200
 const naturalTopIdleMs = 180
 const smoothLookaheadPx = 100
+
+let onPageRender: (() => void) | null = null
+
+function refreshScrollDirection(): void {
+  onPageRender?.()
+}
 
 function readHideable(): number {
   const page = document.querySelector<HTMLElement>('.doc-page, .landing-page')
@@ -108,7 +115,6 @@ function initScrollDirection(): void {
   }
 
   const onWheel = (ev: WheelEvent) => {
-    if (state.hideable <= 0) state.hideable = readHideable()
     if (state.hideable <= 0 || state.isRevealed) return
     if (ev.deltaY > 0) {
       state.naturalTopPending = false
@@ -127,7 +133,6 @@ function initScrollDirection(): void {
   }
 
   const onKeyDown = (ev: KeyboardEvent) => {
-    if (state.hideable <= 0) state.hideable = readHideable()
     if (state.hideable <= 0 || state.isRevealed) return
     if (ev.key === 'Home') {
       state.naturalTopPending = true
@@ -141,21 +146,30 @@ function initScrollDirection(): void {
     }
   }
 
-  const onResize = () => {
+  const syncHideable = () => {
     state.hideable = readHideable()
     if (state.hideable <= 0) {
       state.isRevealed = false
+      state.projectedUpY = Infinity
       settleScrollClasses(window.scrollY)
       return
     }
+    if (window.scrollY <= 0) {
+      resetToTop()
+      return
+    }
     syncClasses(window.scrollY)
+  }
+
+  onPageRender = () => {
+    state.anchorY = window.scrollY
+    syncHideable()
   }
 
   const onScroll = () => {
     const { scrollY } = window
     const { scrollHeight, clientHeight } = document.documentElement
     if (scrollY < 0 || scrollY > Math.max(0, scrollHeight - clientHeight)) return
-    if (state.hideable <= 0) state.hideable = readHideable()
     if (scrollY <= 0) {
       resetToTop()
       return
@@ -196,7 +210,7 @@ function initScrollDirection(): void {
   syncClasses(state.anchorY)
   window.addEventListener('wheel', onWheel, { passive: true })
   window.addEventListener('keydown', onKeyDown, { passive: true })
-  window.addEventListener('resize', onResize, { passive: true })
+  window.addEventListener('resize', syncHideable, { passive: true })
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('dp:scroll-suppress', onSuppress)
   window.addEventListener('dp:scroll-to-top', onScrollToTop)

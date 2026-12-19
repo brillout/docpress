@@ -109,12 +109,6 @@ function DocsOverview({
                     </li>
                   ))}
                 </ul>
-                {pages.length > pagesPerCategory && (
-                  <a href={firstPage.url} className="docs-overview-link docs-overview-all">
-                    All {pages.length} pages
-                    <ArrowIcon />
-                  </a>
-                )}
               </div>
             )
           })}

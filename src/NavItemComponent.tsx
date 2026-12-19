@@ -76,11 +76,12 @@ function NavItemComponent({ navItem }: { navItem: NavItemComputed }) {
     )
   }
 
+  const hasUrl = navItem.url !== undefined && navItem.url !== null && navItem.url !== ''
   const props: PropsNavItem = {
     href: navItem.url ?? undefined,
     children,
-    'aria-current': navItem.url && navItem.isActive ? 'page' : undefined,
-    className: ['nav-item', 'nav-item-level-' + navItem.level, navItem.url && navItem.isActive && 'is-active']
+    'aria-current': hasUrl && navItem.isActive ? 'page' : undefined,
+    className: ['nav-item', 'nav-item-level-' + navItem.level, hasUrl && navItem.isActive && 'is-active']
       .filter(Boolean)
       .join(' '),
   }

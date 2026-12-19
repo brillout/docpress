@@ -1,7 +1,7 @@
 export { DocSearchInstall }
 
 import React from 'react'
-import { usePageContext } from '../renderer/usePageContext.js'
+import { usePageContext } from '../utils/usePageContext.js'
 import { DocSearch as DocSearchButton } from '@docsearch/react'
 import { Hit } from '../components/Algolia/Hit.js'
 

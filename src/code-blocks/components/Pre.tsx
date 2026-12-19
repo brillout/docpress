@@ -4,7 +4,7 @@ export { isPlainText }
 import React from 'react'
 import { cls } from '../../utils/cls.js'
 import { useCopy, CopyAnnouncement, CopyStatusIcon } from '../../utils/useCopy.js'
-import { usePageContext } from '../../renderer/usePageContext.js'
+import { usePageContext } from '../../utils/usePageContext.js'
 import { classAdded, classRemoved } from '../../components/FileRemoved.js'
 import './Pre.css'
 
@@ -18,7 +18,7 @@ type AdditionalProps = {
 function Pre({ children, ...props }: React.ComponentPropsWithoutRef<'pre'> & AdditionalProps) {
   const { className, ...rest } = props
   const language = props['data-language']
-  const languageLabel = language ? getLanguageLabel(language) : null
+  const languageLabel = language !== undefined && language !== '' ? getLanguageLabel(language) : null
   // The language header is doc pages' chrome: on a landing page, a code block keeps the site's layout
   const { isLandingPage } = usePageContext().resolved
 
@@ -27,7 +27,7 @@ function Pre({ children, ...props }: React.ComponentPropsWithoutRef<'pre'> & Add
       className={cls([className, props['file-added'] && classAdded, props['file-removed'] && classRemoved])}
       {...rest}
     >
-      {languageLabel && !isLandingPage && (
+      {languageLabel !== null && !isLandingPage && (
         <div className="code-block-header">
           <span className="code-block-language">{languageLabel}</span>
         </div>
@@ -50,8 +50,8 @@ function CopyButton() {
         type="button"
         onClick={(ev) => {
           // Only the code, not the header
-          const code = ev.currentTarget.parentElement!.querySelector('code')?.textContent || ''
-          copy(removeTrailingWhitespaces(code))
+          const code = ev.currentTarget.parentElement?.querySelector('code')?.textContent ?? ''
+          void copy(removeTrailingWhitespaces(code))
         }}
       >
         <CopyStatusIcon status={status} />
@@ -90,7 +90,7 @@ function isPlainText(language: string) {
 }
 function getLanguageLabel(language: string): string | null {
   if (isPlainText(language)) return null
-  // Mostly used to list files (a common convention in docs), which aren't YAML
+  // YAML fences commonly list file trees in docs rather than YAML syntax
   if (language === 'yaml' || language === 'yml') return null
   return languageLabels[language] ?? language
 }

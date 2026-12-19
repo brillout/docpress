@@ -24,11 +24,12 @@ function Collapsible({
 
   const onClick = () => {
     setIsAnimating(true)
-    if (!collapsed) {
+    const el = contentRef.current
+    if (!collapsed && el) {
       // If collapsing, set height to current scroll height before animation
-      contentRef.current!.style.height = `${contentRef.current!.scrollHeight}px`
+      el.style.height = `${el.scrollHeight}px`
       // Force a reflow
-      contentRef.current!.offsetHeight
+      el.offsetHeight
     }
     setCollapsed((prev) => !prev)
   }
@@ -38,6 +39,12 @@ function Collapsible({
   }
 
   const showContent = disabled ? true : !collapsed
+  const contentStyle = getCollapsibleContentStyle({
+    showContent,
+    isAnimating,
+    scrollHeight: contentRef.current?.scrollHeight ?? 0,
+    marginBottomOnExpand,
+  })
 
   return (
     <div
@@ -56,21 +63,30 @@ function Collapsible({
           {head}
         </button>
       )}
-      <div
-        id={id}
-        ref={contentRef}
-        onTransitionEnd={onTransitionEnd}
-        style={{
-          height: !showContent ? 0 : isAnimating ? contentRef.current!.scrollHeight : 'auto',
-          // Clipped only while collapsed or animating (focus rings of the items aren't cut)
-          overflow: !showContent || isAnimating ? 'hidden' : undefined,
-          // Collapsed: out of the tab order, once the animation is done
-          visibility: !showContent && !isAnimating ? 'hidden' : undefined,
-          marginBottom: (showContent && marginBottomOnExpand) || undefined,
-        }}
-      >
+      <div id={id} ref={contentRef} onTransitionEnd={onTransitionEnd} style={contentStyle}>
         {children}
       </div>
     </div>
   )
+}
+
+function getCollapsibleContentStyle({
+  showContent,
+  isAnimating,
+  scrollHeight,
+  marginBottomOnExpand,
+}: {
+  showContent: boolean
+  isAnimating: boolean
+  scrollHeight: number
+  marginBottomOnExpand?: number
+}): React.CSSProperties {
+  return {
+    height: !showContent ? 0 : isAnimating ? scrollHeight : 'auto',
+    // Clipped only while collapsed or animating (focus rings of the items aren't cut)
+    overflow: !showContent || isAnimating ? 'hidden' : undefined,
+    // Collapsed: out of the tab order, once the animation is done
+    visibility: !showContent && !isAnimating ? 'hidden' : undefined,
+    marginBottom: showContent ? marginBottomOnExpand : undefined,
+  }
 }

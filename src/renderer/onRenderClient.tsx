@@ -4,18 +4,18 @@ import React, { useEffect } from 'react'
 import type { PageContextClient } from 'vike/types'
 import ReactDOM from 'react-dom/client'
 import { getPageElement } from './getPageElement.js'
-import { closeMenuModal, initMenuModalCloseListeners } from '../MenuModal/toggleMenuModal.js'
+import { closeMenuModal } from '../MenuModal/toggleMenuModal.js'
 import '../css/index.css'
 import { autoScrollNav } from '../autoScrollNav.js'
 import { installSectionUrlHashs } from '../installSectionUrlHashs.js'
 import { getGlobalObject } from '../utils/client.js'
 import { genPromise } from '../utils/genPromise.js'
-import { initKeyBindings, initInputModality } from '../initKeyBindings.js'
+import { initKeyBindings } from '../initKeyBindings.js'
 import { initOnNavigation } from './initOnNavigation.js'
 import { setHydrationIsFinished } from './getHydrationPromise.js'
 import { addScript } from '../utils/addScript.js'
 import { initThemeListener } from '../theme/applyTheme.js'
-import { initDocsearchFocusReturn } from '../docsearch/toggleDocsearchModal.js'
+import { viewTablet } from '../layoutConstants.js'
 import { initTooltipGroup } from '../tooltips.js'
 import { initScrollDirection } from '../initScrollDirection.js'
 
@@ -101,6 +101,68 @@ function getAnnouncer() {
 function onRenderStart() {
   // It's redundant (and onLinkClick() is enough), but just to be sure.
   closeMenuModal()
+}
+
+// `<html data-input="keyboard">` while the keyboard is used: disclosures then open and close without animating (a11y.css)
+function initInputModality(): () => void {
+  const controller = new AbortController()
+  const { signal } = controller
+  const { dataset } = document.documentElement
+  window.addEventListener('keydown', () => (dataset.input = 'keyboard'), { capture: true, passive: true, signal })
+  const onPointer = () => {
+    if (dataset.input !== 'pointer') dataset.input = 'pointer'
+  }
+  window.addEventListener('pointerdown', onPointer, { capture: true, passive: true, signal })
+  // Before `mouseenter` (which opens the top nav's menus)
+  window.addEventListener('pointerover', onPointer, { capture: true, passive: true, signal })
+  return () => controller.abort()
+}
+
+// Closing the search modal returns the focus where it was (DocSearch's own button, which it would focus, is hidden)
+function initDocsearchFocusReturn(): () => void {
+  const controller = new AbortController()
+  let focusedBefore: HTMLElement | null = null
+  document.addEventListener(
+    'focusin',
+    (ev) => {
+      // SVG or window focus events aren't HTMLElements and aren't restorable modal triggers
+      if (!(ev.target instanceof HTMLElement)) return
+      if (!ev.target.closest('.DocSearch-Container')) focusedBefore = ev.target
+    },
+    { signal: controller.signal },
+  )
+  let isOpen = false
+  const observer = new MutationObserver(() => {
+    const isOpenNow = document.body.classList.contains('DocSearch--active')
+    if (isOpen && !isOpenNow) {
+      const { activeElement } = document
+      const isFocusLost = !activeElement || activeElement === document.body
+      if (isFocusLost && focusedBefore?.isConnected) focusedBefore.focus({ preventScroll: true })
+    }
+    isOpen = isOpenNow
+  })
+  observer.observe(document.body, { attributes: true, attributeFilter: ['class'] })
+  return () => {
+    observer.disconnect()
+    controller.abort()
+  }
+}
+
+function initMenuModalCloseListeners(): () => void {
+  const controller = new AbortController()
+  const { signal } = controller
+  window.addEventListener('scroll', closeMenuModal, { passive: true, signal })
+  // Crossing the tablet breakpoint: it's another menu (a full-screen dialog, a dropdown)
+  window.matchMedia(`(width <= ${viewTablet}px)`).addEventListener('change', closeMenuModal, { signal })
+  // Keyboard focus leaving the top nav and the menu closes the menu (it would cover the focused element)
+  document.addEventListener(
+    'focusin',
+    (ev) => {
+      if (ev.target instanceof Element && !ev.target.closest('.nav-head, #menu-modal-wrapper')) closeMenuModal()
+    },
+    { signal },
+  )
+  return () => controller.abort()
 }
 
 function OnRenderDoneHook({

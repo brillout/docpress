@@ -1,7 +1,7 @@
 export { getPageElement }
 
 import type { PageContext } from 'vike/types'
-import { PageContextProvider } from './usePageContext.js'
+import { PageContextProvider } from '../utils/usePageContext.js'
 import React from 'react'
 import { DocSearchInstall } from '../docsearch/DocSearchInstall.js'
 import { Layout } from '../Layout.js'

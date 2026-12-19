@@ -2,6 +2,16 @@ export { testRun }
 
 import { test, expect, run, fetchHtml, page, getServerUrl, autoRetry } from '@brillout/test-e2e'
 
+declare global {
+  interface Window {
+    __docpress_hydrationFinished?: boolean
+  }
+}
+
+const overviewCategory = 'Overview'
+const navHeadCategorySelector = '.nav-head-category'
+const fadingOpacityRe = /^0\.\d*[1-9]/
+
 function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
   const isDev = cmd === 'pnpm run dev'
 
@@ -28,7 +38,7 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     expect(html).toContain('<meta name="twitter:site" content="@brillout">')
     expect(html).toContain('aria-label="Changelog (v0.4.255)"')
     expect(html).toContain('href="https://x.com/brillout"')
-    expectAlgoliaCategory(html, 'Overview', 1)
+    expectAlgoliaCategory(html, overviewCategory, 1)
   }
   async function testLandingPageClient() {
     expect(await page.textContent('h1')).toBe('Next Generation Docs')
@@ -51,7 +61,7 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
       const html = await fetchHtml(featuresURL)
       expect(getTitleHtml(html)).toBe('Features | Demo')
       expect(await getTitleClient()).toBe('Features | Demo')
-      expectAlgoliaCategory(html, 'Overview', 1)
+      expectAlgoliaCategory(html, overviewCategory, 1)
       // The YAML frontmatter of the ```md code block is highlighted, see getHighlighter.ts
       expect(html).toContain('>author</span>')
     }
@@ -388,8 +398,8 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     await openWithKeyboard(closeButton)
     await openWithKeyboard(closeButton)
     // Once the scroll event is past (a scroll of the page closes the menu)
-    await page.evaluate(() => window.scrollTo(0, 400))
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    await scrollTo(400)
+    await waitTwoFrames()
     await openWithKeyboard(closeButton)
   })
 
@@ -408,12 +418,11 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
   })
 
   test(`${featuresURL} - "Skip to content" focused on a scrolled page`, async () => {
-    await open(featuresURL, 'desktop')
-    await page.evaluate(() => window.scrollTo(0, 800))
+    await openAtScroll(featuresURL, 'desktop', 800)
     await page.keyboard.press('Tab')
     // The page isn't scrolled back to the top to show it
     const focus = await page.evaluate(() => ({
-      isSkipLink: document.activeElement!.matches('.skip-link'),
+      isSkipLink: document.activeElement?.matches('.skip-link') ?? false,
       scrollY: window.scrollY,
     }))
     expect(focus.isSkipLink).toBe(true)
@@ -431,10 +440,10 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
       page.evaluate(() => document.querySelector('.nav-head-logo img')?.getBoundingClientRect().left ?? null)
     await open(featuresURL, 'desktop')
     // The text edge: where the hairline of the left navigation's pages is
-    const navLeftTextLeft = await page.evaluate(
-      () => document.querySelector('#nav-left .nav-item-level-2')?.getBoundingClientRect().left ?? null,
-    )
-    const logoLeft = await getLogoLeft()
+    const [navLeftTextLeft, logoLeft] = await Promise.all([
+      page.evaluate(() => document.querySelector('#nav-left .nav-item-level-2')?.getBoundingClientRect().left ?? null),
+      getLogoLeft(),
+    ])
     expect(logoLeft).toBe(navLeftTextLeft)
     // The logo doesn't move between pages
     await open(landingPageUrl, 'desktop')
@@ -451,7 +460,11 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     test(`${featuresURL} - "On this page" is as wide as the left navigation, the content in the middle (${viewport})`, async () => {
       await open(featuresURL, viewport)
       const widths = await page.evaluate(() => {
-        const getRect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+        const getRect = (selector: string) => {
+          const el = document.querySelector(selector)
+          if (!el) throw new Error(`Missing ${selector}`)
+          return el.getBoundingClientRect()
+        }
         const content = getRect('.page-content')
         return {
           nav: getRect('#nav-left').width,
@@ -470,71 +483,63 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
 
   test(`${featuresURL} - the left navigation doesn't repeat the category the current tab names`, async () => {
     await open(featuresURL, 'desktop')
-    expect(await page.textContent('.category-tabs .category-tab.is-current')).toBe('Overview')
+    expect(await page.textContent('.category-tabs .category-tab.is-current')).toBe(overviewCategory)
     expect(await page.isVisible('#nav-left .nav-item-level-2')).toBe(true)
-    expect(await getVisibleText(page, '#nav-left')).not.toContain('Overview')
+    expect(await getVisibleText(page, '#nav-left')).not.toContain(overviewCategory)
   })
 
-  test(`${featuresURL} - the left navigation and "On this page" don't move as the header hides and comes back`, async () => {
-    await open(featuresURL, 'short')
-    const getRects = () =>
-      page.evaluate(() =>
-        ['#navigation-container', '.toc-rail-sticky']
-          .map((selector) => {
-            const { left, top, width, height } = document.querySelector(selector)!.getBoundingClientRect()
-            return `${selector}: ${left}px, ${top}px, ${width}x${height}`
-          })
-          .join('; '),
-      )
+  test(`${featuresURL} - the left navigation and "On this page" follow the header 1:1 at the top and in lockstep mid-page`, async () => {
+    const getSideTops = async () =>
+      (
+        await page.evaluate(() =>
+          ['#navigation-container', '.toc-rail-sticky'].map((selector) => {
+            const el = document.querySelector(selector)
+            if (!el) throw new Error(`Missing ${selector}`)
+            return Math.round(el.getBoundingClientRect().top)
+          }),
+        )
+      ).join('; ')
+    await openAtScroll(featuresURL, 'short', 50)
+    await expectHeaderRows('-50; 13')
     await scrollTo(1200)
     await expectHeaderRows(headerHidden)
-    const rects = await getRects()
+    expect(await getSideTops()).toBe('0; 0')
     await scrollTo(1199)
     await expectHeaderRows(headerShown)
-    expect(await getRects()).toBe(rects)
+    expect(await getSideTops()).toBe('107; 107')
   })
 
-  test(`${featuresURL} - the top bar names the category while the category tabs are hidden, and nothing else in it or the sides moves`, async () => {
+  test(`${featuresURL} - the top bar names the category while the category tabs are hidden, and nothing else in it moves`, async () => {
     await open(featuresURL, 'laptop')
-    const getRects = () =>
-      page.evaluate(() =>
-        ['.nav-head-logo', '.search-link', '.nav-head-secondary', '#navigation-container', '.toc-rail-sticky']
-          .map((selector) => {
-            const { left, top, width, height } = document.querySelector(selector)!.getBoundingClientRect()
-            return `${selector}: ${left}px, ${top}px, ${width}x${height}`
-          })
-          .join('; '),
-      )
-    const getCategory = () =>
-      page.evaluate(() => {
-        const { visibility, opacity } = getComputedStyle(document.querySelector('.nav-head-category')!)
-        return `${visibility}, opacity ${opacity}`
-      })
-    expect(await page.textContent('.nav-head-category')).toBe('Overview')
+    const getBarRects = () => getElementRects(['.nav-head-logo', '.search-link', '.nav-head-secondary'])
+    const getCategory = async () => {
+      const { visibility, opacity } = await getNavHeadCategoryStyle()
+      return `${visibility}, opacity ${opacity}`
+    }
+    expect(await page.textContent(navHeadCategorySelector)).toBe(overviewCategory)
     await scrollTo(1200)
-    await expectHeaderRows(headerShown, tabsHidden)
+    await expectHeaderRows(tabsHidden)
     await scrollTo(1199)
     await autoRetry(async () => expect(await getCategory()).toBe('hidden, opacity 0'), { timeout: 5 * 1000 })
     await expectHeaderRows(headerShown)
-    const rects = await getRects()
+    const barRects = await getBarRects()
     await scrollTo(1200)
-    expect(await getRects()).toBe(rects)
+    expect(await getBarRects()).toBe(barRects)
     await autoRetry(
       async () => {
         expect(await isScrolledDown()).toBe(true)
-        expect(await getRects()).toBe(rects)
+        expect(await getBarRects()).toBe(barRects)
         expect(await getCategory()).toBe('visible, opacity 1')
       },
       { timeout: 5 * 1000 },
     )
     await scrollTo(1199)
     await autoRetry(async () => expect(await getCategory()).toBe('hidden, opacity 0'), { timeout: 5 * 1000 })
-    expect(await getRects()).toBe(rects)
+    expect(await getBarRects()).toBe(barRects)
   })
 
   test(`${featuresURL} - the top bar's category fades out as the category tabs come back`, async () => {
-    await open(featuresURL, 'laptop')
-    await scrollTo(1200)
+    await openAtScroll(featuresURL, 'laptop', 1200)
     await autoRetry(async () => expect(await isScrolledDown()).toBe(true), { timeout: 5 * 1000 })
     // A fade that outlasts the test
     await page.addStyleTag({ content: ':root { --dp-duration-reveal: 60s; }' })
@@ -542,12 +547,9 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     await autoRetry(
       async () => {
         expect(await isScrolledDown()).toBe(false)
-        const { visibility, opacity } = await page.evaluate(() => {
-          const { visibility, opacity } = getComputedStyle(document.querySelector('.nav-head-category')!)
-          return { visibility, opacity }
-        })
+        const { visibility, opacity } = await getNavHeadCategoryStyle()
         expect(visibility).toBe('visible')
-        expect(opacity).toMatch(/^0\.\d*[1-9]/)
+        expect(opacity).toMatch(fadingOpacityRe)
       },
       { timeout: 5 * 1000 },
     )
@@ -561,24 +563,24 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     await autoRetry(async () => expect(await isScrolledDown()).toBe(true), { timeout: 5 * 1000 })
     await page.focus('.nav-head-logo')
     await page.keyboard.press('Tab')
-    expect(await page.evaluate(() => document.activeElement!.className)).toContain('nav-head-category')
+    expect(await page.evaluate(() => document.activeElement?.className ?? '')).toContain('nav-head-category')
     await page.keyboard.press('ArrowUp')
     await autoRetry(async () => expect(await isScrolledDown()).toBe(false), { timeout: 5 * 1000 })
     // A hidden element loses the focus on the next frame
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-    const category = await page.evaluate(() => ({
-      isFocused: document.activeElement!.matches('.nav-head-category'),
-      visibility: getComputedStyle(document.querySelector('.nav-head-category')!).visibility,
-    }))
-    expect(category.isFocused).toBe(true)
-    expect(category.visibility).toBe('visible')
+    await waitTwoFrames()
+    const [isFocused, style] = await Promise.all([
+      page.evaluate((selector) => document.activeElement?.matches(selector) ?? false, navHeadCategorySelector),
+      getNavHeadCategoryStyle(),
+    ])
+    expect(isFocused).toBe(true)
+    expect(style.visibility).toBe('visible')
   })
 
   test(`${featuresURL} - the logo's link spans the top bar up to the search (phone)`, async () => {
     await open(featuresURL, 'phone')
     const bar = await page.evaluate(() => ({
-      logoRight: document.querySelector('.nav-head-logo')!.getBoundingClientRect().right,
-      searchLeft: document.querySelector('.search-link')!.getBoundingClientRect().left,
+      logoRight: document.querySelector('.nav-head-logo')?.getBoundingClientRect().right ?? null,
+      searchLeft: document.querySelector('.search-link')?.getBoundingClientRect().left ?? null,
     }))
     expect(bar.logoRight).toBe(bar.searchLeft)
   })
@@ -590,15 +592,15 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     // Scrolled down (the header slides away) until the "Code blocks" section ends half a top bar below where the rail
     // counts from (17px, TocRail.tsx): still on screen, but not if the header were counted as shown
     const sectionEnd = 17 + (await getCssPx('--nav-head-height')) / 2
-    await page.evaluate(
-      (sectionEnd) =>
-        window.scrollTo(0, document.getElementById('basic')!.getBoundingClientRect().top + window.scrollY - sectionEnd),
-      sectionEnd,
-    )
+    await page.evaluate((sectionEnd) => {
+      const basic = document.getElementById('basic')
+      if (!basic) throw new Error('Missing #basic')
+      window.scrollTo(0, basic.getBoundingClientRect().top + window.scrollY - sectionEnd)
+    }, sectionEnd)
     await autoRetry(
       async () => {
-        const isCodeBlocksInked = await page.evaluate(() =>
-          document.querySelector('.toc-item[href="#code-blocks"]')!.hasAttribute('data-visible'),
+        const isCodeBlocksInked = await page.evaluate(
+          () => document.querySelector('.toc-item[href="#code-blocks"]')?.hasAttribute('data-visible') ?? false,
         )
         expect(isCodeBlocksInked).toBe(true)
       },
@@ -622,8 +624,7 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
   })
 
   test(`${featuresURL} - the header hides on scroll down and comes back on scroll up`, async () => {
-    await open(featuresURL, 'short')
-    await scrollTo(1200)
+    await openAtScroll(featuresURL, 'short', 1200)
     await expectHeaderRows(headerHidden)
     await scrollTo(1199)
     await expectHeaderRows(headerShown)
@@ -636,7 +637,8 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     // Hidden at once
     await page.addStyleTag({ content: ':root { --dp-duration-reveal: 0s; }' })
     await scrollTo(1200)
-    await autoRetry(async () => expect(await isScrolledDown()).toBe(true), { timeout: 5 * 1000 })
+    await waitTwoFrames()
+    expect(await isScrolledDown()).toBe(false)
     await expectHeaderRows(headerShown)
   })
 
@@ -649,35 +651,33 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
       async () => {
         expect(await isScrolledDown()).toBe(true)
         // The page, not the header
-        const inHeader = await page.evaluate(
-          (ys) => ys.filter((y) => document.elementFromPoint(700, y)!.closest('header')),
-          stripYs,
-        )
-        expect(inHeader.join()).toBe('')
+        expect((await getStripHeaderHits(stripYs)).join()).toBe('')
       },
       { timeout: 5 * 1000 },
     )
   })
 
   test(`${featuresURL} - Tab into the hidden header shows it without scrolling the page, with a whole focus ring`, async () => {
-    await open(featuresURL, 'short')
-    await scrollTo(1500)
+    await openAtScroll(featuresURL, 'short', 1500)
     await expectHeaderRows(headerHidden)
     // "Skip to content", then the header's first control
     await page.keyboard.press('Tab')
     await page.keyboard.press('Tab')
-    expect(await page.evaluate(() => !!document.activeElement!.closest('.nav-head'))).toBe(true)
+    expect(await page.evaluate(() => Boolean(document.activeElement?.closest('.nav-head')))).toBe(true)
     await expectHeaderRows(headerShown)
     expect(await page.evaluate(() => window.scrollY)).toBe(1500)
     const isLastControlFocused = await page.evaluate(() => {
-      const controls = document.querySelectorAll<HTMLElement>('.nav-head :is(a[href], button)')
-      const lastControl = controls[controls.length - 1]
-      lastControl?.focus({ preventScroll: true })
-      return !!lastControl && document.activeElement === lastControl
+      const controls = Array.from(document.querySelectorAll<HTMLElement>('.nav-head :is(a[href], button)'))
+      const lastControl = controls.at(-1)
+      if (!lastControl) return false
+      lastControl.focus({ preventScroll: true })
+      return document.activeElement === lastControl
     })
     expect(isLastControlFocused).toBe(true)
     await page.keyboard.press('Tab')
-    expect(await page.evaluate(() => document.activeElement!.matches('.category-tabs .category-tab'))).toBe(true)
+    expect(await page.evaluate(() => document.activeElement?.matches('.category-tabs .category-tab') ?? false)).toBe(
+      true,
+    )
     // The tabs' row scrolls sideways: it clips
     await expectWholeFocusRing('.category-tab:focus')
   })
@@ -730,7 +730,43 @@ type Viewport = keyof typeof viewports
 async function open(url: string, viewport: Viewport) {
   await page.setViewportSize(viewports[viewport])
   await page.goto(getServerUrl() + url)
-  await page.waitForFunction(() => (window as any).__docpress_hydrationFinished)
+  await page.waitForFunction(() => window.__docpress_hydrationFinished === true)
+}
+async function openAtScroll(url: string, viewport: Viewport, y: number) {
+  await open(url, viewport)
+  await scrollTo(y)
+}
+async function waitTwoFrames() {
+  await page.evaluate(async () => {
+    await new Promise<number>((resolve) => requestAnimationFrame(resolve))
+    await new Promise<number>((resolve) => requestAnimationFrame(resolve))
+  })
+}
+async function getElementRects(selectors: string[]) {
+  return await page.evaluate((selectors) => {
+    return selectors
+      .map((selector) => {
+        const el = document.querySelector(selector)
+        if (!el) throw new Error(`Missing ${selector}`)
+        const { left, top, width, height } = el.getBoundingClientRect()
+        return `${selector}: ${left}px, ${top}px, ${width}x${height}`
+      })
+      .join('; ')
+  }, selectors)
+}
+async function getNavHeadCategoryStyle() {
+  return await page.evaluate((selector) => {
+    const el = document.querySelector(selector)
+    if (!el) throw new Error(`Missing ${selector}`)
+    const { visibility, opacity } = getComputedStyle(el)
+    return { visibility, opacity }
+  }, navHeadCategorySelector)
+}
+async function getStripHeaderHits(stripYs: number[]) {
+  return await page.evaluate(
+    (ys) => ys.filter((y) => Boolean(document.elementFromPoint(700, y)?.closest('header'))),
+    stripYs,
+  )
 }
 async function openWithKeyboard(focused: string) {
   await page.focus('.menu-toggle-0')
@@ -768,37 +804,41 @@ async function scrollTo(y: number) {
 async function isScrolledDown() {
   return await page.evaluate(() => document.documentElement.classList.contains('scrolled-down'))
 }
-// Both rows, by the top bar + the tabs + the hairline (63 + 44 + 1)
-const headerHidden = 'matrix(1, 0, 0, 1, 0, -108)'
-// The tabs alone, by their own height (44)
-const tabsHidden = 'matrix(1, 0, 0, 1, 0, -44)'
-const headerShown = 'none'
-async function expectHeaderRows(topBarTransform: string, tabsTransform: string = topBarTransform) {
+// Rendered viewport tops (`getBoundingClientRect().top`) of `.nav-head` (63px) and `.category-tabs` (44px)
+const headerHidden = '-108; -45'
+const tabsHidden = '0; 19'
+const headerShown = '0; 63'
+async function getHeaderRowTops() {
+  return await page.evaluate(() =>
+    Array.from(document.querySelectorAll('.top-nav-sticky > :is(.nav-head, .category-tabs)')).map((row) =>
+      Math.round(row.getBoundingClientRect().top),
+    ),
+  )
+}
+async function expectHeaderRows(expectedTops: string) {
   await autoRetry(
     async () => {
-      const transforms = await page.evaluate(() =>
-        Array.from(document.querySelectorAll('.top-nav-sticky > :is(.nav-head, .category-tabs)')).map(
-          (row) => getComputedStyle(row).transform,
-        ),
-      )
-      expect(transforms.join('; ')).toBe(`${topBarTransform}; ${tabsTransform}`)
+      const tops = await getHeaderRowTops()
+      expect(tops.join('; ')).toBe(expectedTops)
     },
     { timeout: 5 * 1000 },
   )
 }
 // A length custom property, as the top bar reads it (e.g. `--nav-head-height`)
 async function getCssPx(name: string): Promise<number> {
-  const px = await page.evaluate(
-    (name) => parseFloat(getComputedStyle(document.querySelector('.nav-head')!).getPropertyValue(name)),
-    name,
-  )
+  const px = await page.evaluate((name) => {
+    const navHead = document.querySelector('.nav-head')
+    if (!navHead) throw new Error('Missing .nav-head')
+    return parseFloat(getComputedStyle(navHead).getPropertyValue(name))
+  }, name)
   expect(px > 0).toBe(true)
   return px
 }
 // The focus ring of `selector` is drawn and no ancestor's overflow cuts it off (`clip-path` and `contain` aren't checked)
 async function expectWholeFocusRing(selector: string) {
   const ring = await page.evaluate((selector) => {
-    const element = document.querySelector(selector)!
+    const element = document.querySelector(selector)
+    if (!element) throw new Error(`Missing ${selector}`)
     const { outlineStyle, outlineOffset, outlineWidth } = getComputedStyle(element)
     const outset = parseFloat(outlineOffset) + parseFloat(outlineWidth)
     const r = element.getBoundingClientRect()

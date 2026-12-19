@@ -2,8 +2,15 @@ export { applyTheme_SSR }
 export { toggleTheme }
 export { initThemeListener }
 
+import { getGlobalObject } from '../utils/client.js'
+
 // Stored in localStorage `docpress:theme`; absent => follow the OS
 type ThemePreference = 'light' | 'dark' | 'system'
+
+const themeState = getGlobalObject<{
+  preferenceInMemory?: ThemePreference
+  controller?: AbortController
+}>('applyTheme.ts', {})
 
 // Inlined in <head> (`applyTheme_SSR`), so that the page is painted with the right appearance: no flash of the wrong theme.
 // - WARNING: We cannot use TypeScript here because we serialize the function.
@@ -13,9 +20,10 @@ const applyTheme_SSR = `applyTheme();${applyTheme.toString()}`
 function applyTheme(preferenceInMemory?: ThemePreference) {
   let preference: string
   try {
-    preference = preferenceInMemory || localStorage.getItem('docpress:theme') || 'system'
-  } catch {
-    preference = preferenceInMemory || 'system'
+    preference = preferenceInMemory ?? localStorage.getItem('docpress:theme') ?? 'system'
+  } catch (err) {
+    if (!(err instanceof DOMException)) throw err
+    preference = preferenceInMemory ?? 'system'
   }
   const isDark =
     preference === 'dark' || (preference !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
@@ -29,40 +37,51 @@ function toggleTheme() {
   setThemePreference(isDark === isDarkOs ? 'system' : isDark ? 'dark' : 'light')
 }
 
-let preferenceInMemory: ThemePreference | undefined
 function setThemePreference(preference: ThemePreference) {
-  preferenceInMemory = preference
+  themeState.preferenceInMemory = preference
   try {
     if (preference === 'system') localStorage.removeItem('docpress:theme')
     else localStorage.setItem('docpress:theme', preference)
-    preferenceInMemory = undefined
-  } catch {}
+    themeState.preferenceInMemory = undefined
+  } catch (err) {
+    if (!(err instanceof DOMException)) throw err
+  }
   switchTheme()
 }
+
 // A crossfade of the whole page: every color changes together (no element lags behind with its own hover
 // transition), smoothly. Instant with reduced motion, or without View Transitions support.
 function switchTheme() {
   const { classList } = document.documentElement
   classList.add('dp-theme-switching')
   const done = () => requestAnimationFrame(() => requestAnimationFrame(() => classList.remove('dp-theme-switching')))
-  const apply = () => applyTheme(preferenceInMemory)
+  const apply = () => applyTheme(themeState.preferenceInMemory)
   const isReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (!document.startViewTransition || isReducedMotion) {
+  if (typeof document.startViewTransition !== 'function' || isReducedMotion) {
     apply()
     done()
     return
   }
-  document.startViewTransition(apply).finished.finally(done)
+  void document.startViewTransition(apply).finished.finally(done)
 }
 
-let isListening = false
-function initThemeListener() {
-  if (isListening) return
-  isListening = true
+function initThemeListener(): () => void {
+  if (themeState.controller) return () => themeState.controller?.abort()
+  const controller = new AbortController()
+  themeState.controller = controller
+  const { signal } = controller
   // Follow the OS while the preference is `system`
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', switchTheme)
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', switchTheme, { signal })
   // Keep other tabs in sync (`key === null` => the storage was cleared)
-  window.addEventListener('storage', (ev) => {
-    if (ev.key === 'docpress:theme' || ev.key === null) switchTheme()
-  })
+  window.addEventListener(
+    'storage',
+    (ev) => {
+      if (ev.key === 'docpress:theme' || ev.key === null) switchTheme()
+    },
+    { signal },
+  )
+  return () => {
+    controller.abort()
+    themeState.controller = undefined
+  }
 }

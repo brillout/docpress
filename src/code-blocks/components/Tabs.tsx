@@ -4,7 +4,7 @@ import React, { useId } from 'react'
 import { useCurrentSelection } from '../hooks/useCurrentSelection.js'
 import { useRestoreScroll } from '../hooks/useRestoreScroll.js'
 import { getAvailableChoice } from '../utils/getAvailableChoice.js'
-import { usePageContext } from '../../renderer/usePageContext.js'
+import { usePageContext } from '../../utils/usePageContext.js'
 import { assertUsage } from '../../utils/assert.js'
 import './Tabs.css'
 

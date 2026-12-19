@@ -1,14 +1,16 @@
 export { EditLink }
 
 import React from 'react'
-import { usePageContext } from './renderer/usePageContext.js'
+import { usePageContext } from './utils/usePageContext.js'
 import { cls } from './utils/cls.js'
-import { getRepoHref } from './components/index.js'
+import { formatRepoHref } from './utils/getRepoHref.js'
 import { assert } from './utils/assert.js'
 import './EditLink.css'
 
 function EditLink({ className, children }: { className?: string; children: React.ReactNode }) {
-  const editUrl = getRepoHref(usePageSourcePath(), true)
+  const pageContext = usePageContext()
+  const { github } = pageContext.globalContext.config.docpress
+  const editUrl = formatRepoHref(github, usePageSourcePath(), true)
   return (
     <a href={editUrl} className={cls(['edit-link', className])}>
       <svg
@@ -35,6 +37,6 @@ function usePageSourcePath() {
   const docsDir = pageContext.globalContext.config.docpress.docsDir ?? 'docs'
   // The file defining the page (e.g. `/pages/AuthJS/+Page.mdx`): the URL can differ from the directory (`+route`)
   const pageFile = pageContext.configEntries.Page?.[0]?.configDefinedByFile
-  assert(pageFile)
+  assert(pageFile !== undefined && pageFile !== '')
   return `/${docsDir}${pageFile}`
 }

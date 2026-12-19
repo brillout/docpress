@@ -1,12 +1,5 @@
 export { Layout }
 export { MenuToggle }
-export { viewDesktop }
-export { viewTablet }
-export { viewMobile }
-export { navLeftWidthMin }
-export { navLeftWidthMax }
-export { bodyMaxWidth }
-export { barShadow }
 
 // - @media VS @container
 //   - Using `@container container-viewport` instead of @media would be interesting because @media doesn't consider the scrollbar width.
@@ -16,7 +9,25 @@ export { barShadow }
 import React from 'react'
 import { getNavItemsWithComputed, NavItem, NavItemComponent } from './NavItemComponent.js'
 import { parseMarkdownMini } from './parseMarkdownMini.js'
-import { usePageContext } from './renderer/usePageContext.js'
+import { usePageContext } from './utils/usePageContext.js'
+import {
+  blockMargin,
+  mainViewPadding,
+  mainViewWidthMaxInner,
+  mainViewWidthMax,
+  navLeftWidthMin,
+  navLeftWidthMax,
+  viewMobile,
+  viewTablet,
+  viewDesktop,
+  viewDesktopLarge,
+  sideWidthMin,
+  mainViewWidthMinBesideRail,
+  viewTocRail,
+  bodyMaxWidth,
+  barShadowSides,
+  barShadow,
+} from './layoutConstants.js'
 import { ExternalLinks } from './ExternalLinks.js'
 import {
   closeMenuModalOnMouseLeaveToggle,
@@ -38,17 +49,7 @@ import { CategoryTabs, NavHeadCategory } from './CategoryTabs.js'
 import { ThemeToggle } from './theme/ThemeToggle.js'
 import './Layout.css'
 
-// Hairline between the top nav, the left nav and the page
-const blockMargin = 1
 const navHeadHeight = 63
-const mainViewPadding = 20
-// About 75 characters per line
-const mainViewWidthMaxInner = 720
-const mainViewWidthMax = (mainViewWidthMaxInner + mainViewPadding * 2) as 760 // 760 = 720 + 20 * 2
-const navLeftWidthMin = 300
-const navLeftWidthMax = 370
-const viewMobile = 450
-const viewTablet = 1016
 // From this viewport height there's room to keep the sticky top nav whole: below it, a scroll down hides the category tabs
 const viewHeightHeaderStays = 900
 // From this viewport height there's room to keep the top bar: below it, a scroll down hides the whole top nav (a 1366x768 laptop, a phone held sideways)
@@ -57,26 +58,6 @@ const viewHeightTopBarStays = 700
 const viewSearchField = 1150
 // Up to this, the search field squeezes "Menu": with a fine pointer's keyboard hint (in the phone bar up to 386px, and in the tablet bar up to 457px), and in the tablet bar beside a touch device's larger theme toggle (up to 459px, and 463px with the fallback font before Inter loads): the search is compact
 const viewSearchHint = 463
-const viewDesktop = (mainViewWidthMax + navLeftWidthMin + blockMargin) as 1061 // 1061 = 760 + 300 + 1
-const viewDesktopLarge = (mainViewWidthMax + navLeftWidthMax + blockMargin) as 1131 // 1131 = 760 + 370 + 1
-// The left navigation and the "On this page" rail beside it: as wide as each other (the content is in the middle), and at least this wide
-const sideWidthMin = 260
-// The page content's minimum width beside the rail
-const mainViewWidthMinBesideRail = 640
-// Three columns: left navigation + page content + "On this page", at their minimum width (the hairlines are inside the side columns)
-const viewTocRail = (2 * sideWidthMin + mainViewWidthMinBesideRail) as 1160 // 1160 = 2 * 260 + 640
-// The frame: left navigation + page content + "On this page", and not wider (the eye doesn't travel far)
-const bodyMaxWidth = 1340
-// A bar (the top nav, the category tabs): copies of the bar left and right of it, so that it spans the viewport also
-// beyond `bodyMaxWidth`
-const barShadowSides = `-${bodyMaxWidth}px 0 0 var(--dp-color-bg), ${bodyMaxWidth}px 0 0 var(--dp-color-bg)`
-// ... and the bottom hairline
-const barShadow = [
-  `0 ${blockMargin}px 0 var(--dp-color-border)`,
-  barShadowSides,
-  `-${bodyMaxWidth}px ${blockMargin}px 0 var(--dp-color-border)`,
-  `${bodyMaxWidth}px ${blockMargin}px 0 var(--dp-color-border)`,
-].join(', ')
 
 // Avoid whitespace at the bottom of pages with almost no content
 const whitespaceBuster1: React.CSSProperties = {
@@ -88,18 +69,55 @@ const whitespaceBuster2: React.CSSProperties = {
   flexGrow: 1,
 }
 
+function getLayoutContainerStyle(isTopNavSticky: boolean, isNavLeftAlwaysHidden: boolean): React.CSSProperties {
+  return {
+    ['--block-margin']: `${blockMargin}px`,
+    ['--nav-head-height']: `${navHeadHeight}px`,
+    // Offset for jumps and focus below the sticky top nav, clear of the rows that scrolling up brings back
+    ['--nav-head-sticky-offset']: isTopNavSticky ? 'calc(var(--nav-head-height) + var(--nav-tabs-height, 0px))' : '0px',
+    // The sticky top nav's shown height, without what's hidden (TocRail.tsx measures from it)
+    ['--nav-head-shown-height']: isTopNavSticky
+      ? 'calc(var(--nav-head-height) + var(--nav-tabs-shown-height, 0px))'
+      : '0px',
+    ['--main-view-padding']: `${mainViewPadding}px`,
+    // We don't add `container` to `body` nor `html` beacuse in Firefox it breaks the `position: fixed` of <MenuModal>
+    // https://stackoverflow.com/questions/74601420/css-container-inline-size-and-fixed-child
+    container: 'container-viewport / inline-size',
+    maxWidth: isNavLeftAlwaysHidden ? undefined : bodyMaxWidth,
+    margin: 'auto',
+  }
+}
+
+function LayoutHeader({
+  isTopNavSticky,
+  hasSeveralCategories,
+  isCategoryTabsShown,
+}: {
+  isTopNavSticky: boolean
+  hasSeveralCategories: boolean
+  isCategoryTabsShown: boolean
+}) {
+  return (
+    <header
+      className={isTopNavSticky ? 'top-nav-sticky' : undefined}
+      style={{ position: isTopNavSticky ? 'sticky' : 'relative', top: 0, zIndex: 100 }}
+    >
+      <NavHead hasSeveralCategories={hasSeveralCategories} hasCategoryInBar={isCategoryTabsShown && isTopNavSticky} />
+      {isCategoryTabsShown && <CategoryTabs />}
+      {/* <MenuModal> is inside here because `container-type` on the page wrapper traps `position: fixed` — https://github.com/brillout/docpress/pull/177 */}
+      <MenuModal />
+    </header>
+  )
+}
+
 function Layout({ children }: { children: React.ReactNode }) {
   const pageContext = usePageContext()
   const { isLandingPage, pageDesign, navItemsDetached } = pageContext.resolved
   const isTopNavSticky = !isLandingPage && (pageDesign?.topNavSticky ?? true)
   const isNavLeftAlwaysHidden =
-    isLandingPage || !!pageDesign?.hideMenuLeft || !!(navItemsDetached && navItemsDetached.length <= 1)
-
-  const content = isLandingPage ? (
-    <PageContent>{children}</PageContent>
-  ) : (
-    <LayoutDocsPage isNavLeftAlwaysHidden={isNavLeftAlwaysHidden}>{children}</LayoutDocsPage>
-  )
+    isLandingPage ||
+    Boolean(pageDesign?.hideMenuLeft) ||
+    (navItemsDetached !== undefined && navItemsDetached.length <= 1)
 
   // user decision 2026-10-30: the two-row header is the only design
   // The second row: the categories as tabs (doc pages, desktop), for a site with more than one category
@@ -108,24 +126,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div
       className={isCategoryTabsShown ? 'has-category-tabs' : undefined}
-      style={{
-        ['--block-margin']: `${blockMargin}px`,
-        ['--nav-head-height']: `${navHeadHeight}px`,
-        // Offset for jumps and focus below the sticky top nav, clear of the rows that scrolling up brings back
-        ['--nav-head-sticky-offset']: isTopNavSticky
-          ? 'calc(var(--nav-head-height) + var(--nav-tabs-height, 0px))'
-          : '0px',
-        // The sticky top nav's shown height, without what's hidden (TocRail.tsx measures from it)
-        ['--nav-head-shown-height']: isTopNavSticky
-          ? 'calc(var(--nav-head-height) + var(--nav-tabs-shown-height, 0px))'
-          : '0px',
-        ['--main-view-padding']: `${mainViewPadding}px`,
-        // We don't add `container` to `body` nor `html` beacuse in Firefox it breaks the `position: fixed` of <MenuModal>
-        // https://stackoverflow.com/questions/74601420/css-container-inline-size-and-fixed-child
-        container: 'container-viewport / inline-size',
-        maxWidth: isNavLeftAlwaysHidden ? undefined : bodyMaxWidth,
-        margin: 'auto',
-      }}
+      style={getLayoutContainerStyle(isTopNavSticky, isNavLeftAlwaysHidden)}
     >
       {/* Before the markup it styles: the first paint has the right layout */}
       <Style>{getStyleLayout(isNavLeftAlwaysHidden)}</Style>
@@ -140,19 +141,16 @@ function Layout({ children }: { children: React.ReactNode }) {
         Skip to content
       </a>
       <div className={isLandingPage ? 'landing-page' : 'doc-page'} style={whitespaceBuster1}>
-        <header
-          className={isTopNavSticky ? 'top-nav-sticky' : undefined}
-          style={{ position: isTopNavSticky ? 'sticky' : 'relative', top: 0, zIndex: 100 }}
-        >
-          <NavHead
-            hasSeveralCategories={hasSeveralCategories}
-            hasCategoryInBar={isCategoryTabsShown && isTopNavSticky}
-          />
-          {isCategoryTabsShown && <CategoryTabs />}
-          {/* <MenuModal> is inside here because `container-type` on the page wrapper traps `position: fixed` — https://github.com/brillout/docpress/pull/177 */}
-          <MenuModal />
-        </header>
-        {content}
+        <LayoutHeader
+          isTopNavSticky={isTopNavSticky}
+          hasSeveralCategories={hasSeveralCategories}
+          isCategoryTabsShown={isCategoryTabsShown}
+        />
+        {isLandingPage ? (
+          <PageContent>{children}</PageContent>
+        ) : (
+          <LayoutDocsPage isNavLeftAlwaysHidden={isNavLeftAlwaysHidden}>{children}</LayoutDocsPage>
+        )}
       </div>
       {/* Early toggling, to avoid layout jumps */}
       <script dangerouslySetInnerHTML={{ __html: `${initializeChoiceGroup_SSR}` }}></script>
@@ -315,31 +313,25 @@ function NavLeft() {
           // https://stackoverflow.com/questions/36230944/prevent-flex-items-from-overflowing-a-container/66689926#66689926
         }}
       >
-        <div
-          style={{
-            position: 'sticky',
-            // Sit below the sticky top nav and its category tabs, also while they're hidden (or at the very top when
-            // the top nav isn't sticky)
-            top: 'var(--nav-head-sticky-offset)',
-          }}
-        >
-          <div
-            id="navigation-container"
-            className="scroll-fade"
-            style={{
-              top: 0,
-              height: `calc(100vh - var(--nav-head-sticky-offset) - var(--block-margin))`,
-              overflowY: 'auto',
-              overscrollBehavior: 'contain',
-              paddingBottom: 40,
-              width: '100%',
-            }}
-          >
-            {navItemsDetached ? (
-              <NavigationContent navItems={navItemsDetached} />
-            ) : (
-              <NavigationContent navItems={navItemsAll} showOnlyRelevant={true} />
-            )}
+        <div className="nav-left-sticky">
+          <div className="nav-left-height" style={{ contain: 'layout style' }}>
+            <div
+              id="navigation-container"
+              className="scroll-fade"
+              style={{
+                height: '100%',
+                overflowY: 'auto',
+                overscrollBehavior: 'contain',
+                paddingBottom: 40,
+                width: '100%',
+              }}
+            >
+              {navItemsDetached ? (
+                <NavigationContent navItems={navItemsDetached} />
+              ) : (
+                <NavigationContent navItems={navItemsAll} showOnlyRelevant={true} />
+              )}
+            </div>
           </div>
         </div>
       </nav>
@@ -379,6 +371,82 @@ function NavigationContent(props: {
   )
 }
 
+function NavHeadStart({ hasCategoryInBar, hideNavHeadLogo }: { hasCategoryInBar: boolean; hideNavHeadLogo: boolean }) {
+  if (hasCategoryInBar) {
+    // One cell (also of the search-centered bar's grid): the category comes after the logo
+    return (
+      <div className="nav-head-start">
+        <NavHeadLogo />
+        <NavHeadCategory />
+      </div>
+    )
+  }
+  return hideNavHeadLogo ? null : <NavHeadLogo />
+}
+
+function getNavHeadDocsUrl({
+  hasSeveralCategories,
+  isLandingPage,
+  docsUrlSetting,
+  firstCategoryPageUrl,
+}: {
+  hasSeveralCategories: boolean
+  isLandingPage: boolean
+  docsUrlSetting: string | undefined
+  firstCategoryPageUrl: string | undefined
+}): string | undefined {
+  // With category tabs, the landing page's "Docs" is a link into the docs, where the tabs take over (on desktop)
+  if (!hasSeveralCategories || !isLandingPage) return undefined
+  return docsUrlSetting ?? firstCategoryPageUrl
+}
+
+function NavHeadControls({
+  algolia,
+  darkMode,
+  docsUrl,
+}: {
+  algolia: boolean
+  darkMode: boolean
+  docsUrl: string | undefined
+}) {
+  const hasDocsUrl = docsUrl !== undefined && docsUrl !== ''
+  return (
+    <>
+      {algolia && <SearchLink />}
+      {/* On desktop, it's in <ExternalLinks> */}
+      {darkMode && <ThemeToggle className="icon-button nav-head-theme-toggle" />}
+      {hasDocsUrl && <DocsLink href={docsUrl} />}
+      {/* On desktop, the "Docs" link (landing page) or the category tabs (doc pages, beside the left navigation, see
+          getStyleLayout()) replace the "Docs" menu */}
+      <MenuToggleMain className={cls(['nav-head-menu-toggle', hasDocsUrl && 'show-only-on-mobile'])} />
+    </>
+  )
+}
+
+function NavHeadSecondary({
+  topNavigation,
+  hasNavMaxWidth,
+}: {
+  topNavigation: React.ReactNode
+  hasNavMaxWidth: boolean
+}) {
+  return (
+    <div className="nav-head-secondary">
+      {topNavigation}
+      {hasNavMaxWidth && <div className="desktop-grow" />}
+      <ExternalLinks
+        atRightEdge
+        style={{
+          display: 'inline-flex',
+          fontSize: '1.06em',
+          paddingRight: 'var(--main-view-padding)',
+          paddingLeft: 'var(--padding-side)',
+        }}
+      />
+    </div>
+  )
+}
+
 function NavHead({
   hasSeveralCategories,
   hasCategoryInBar,
@@ -393,36 +461,18 @@ function NavHead({
     topNavigation,
   } = pageContext.globalContext.config.docpress
   const { isLandingPage } = pageContext.resolved
-  const hideNavHeadLogo = isLandingPage && !navMaxWidth
-  // With category tabs, the landing page's "Docs" is a link into the docs, where the tabs take over (on desktop)
-  const docsUrl =
-    hasSeveralCategories && isLandingPage
-      ? (docsUrlSetting ?? pageContext.resolved.categories.flatMap((category) => category.pages)[0]?.url)
-      : undefined
+  const hasNavMaxWidth = navMaxWidth !== undefined && navMaxWidth > 0
+  const hasTopNavigation = topNavigation !== undefined && topNavigation !== null && topNavigation !== false
+  const firstCategoryPageUrl = pageContext.resolved.categories.flatMap((category) => category.pages)[0]?.url
+  const docsUrl = getNavHeadDocsUrl({ hasSeveralCategories, isLandingPage, docsUrlSetting, firstCategoryPageUrl })
   // The category tabs without `topNavigation`: the search centered in the bar, "Docs" next to it on the landing page
   // (the search doesn't move between the landing page and the docs)
-  const isSearchCentered = !!navMaxWidth && hasSeveralCategories && !topNavigation && !!algolia
-
-  const navHeadSecondary = (
-    <div className="nav-head-secondary">
-      {topNavigation}
-      {navMaxWidth && <div className="desktop-grow" />}
-      <ExternalLinks
-        atRightEdge
-        style={{
-          display: 'inline-flex',
-          fontSize: '1.06em',
-          paddingRight: 'var(--main-view-padding)',
-          paddingLeft: 'var(--padding-side)',
-        }}
-      />
-    </div>
-  )
+  const isSearchCentered = hasNavMaxWidth && hasSeveralCategories && !hasTopNavigation && Boolean(algolia)
 
   return (
     <nav
       aria-label="Main"
-      className={cls(['nav-head link-hover-animation', !!navMaxWidth && 'has-max-width'])}
+      className={cls(['nav-head link-hover-animation', hasNavMaxWidth && 'has-max-width'])}
       style={{
         backgroundColor: 'var(--dp-color-bg)',
         position: 'relative',
@@ -450,24 +500,10 @@ function NavHead({
             color: 'var(--dp-color-muted)',
           }}
         >
-          {hasCategoryInBar ? (
-            // One cell (also of the search-centered bar's grid): the category comes after the logo
-            <div className="nav-head-start">
-              <NavHeadLogo />
-              <NavHeadCategory />
-            </div>
-          ) : (
-            !hideNavHeadLogo && <NavHeadLogo />
-          )}
-          {navMaxWidth && !isSearchCentered && <div className="desktop-grow" />}
-          {algolia && <SearchLink />}
-          {/* On desktop, it's in <ExternalLinks> */}
-          {darkMode && <ThemeToggle className="icon-button nav-head-theme-toggle" />}
-          {docsUrl && <DocsLink href={docsUrl} />}
-          {/* On desktop, the "Docs" link (landing page) or the category tabs (doc pages, beside the left navigation, see
-              getStyleLayout()) replace the "Docs" menu */}
-          <MenuToggleMain className={cls(['nav-head-menu-toggle', docsUrl && 'show-only-on-mobile'])} />
-          {navHeadSecondary}
+          <NavHeadStart hasCategoryInBar={hasCategoryInBar} hideNavHeadLogo={isLandingPage && !hasNavMaxWidth} />
+          {hasNavMaxWidth && !isSearchCentered && <div className="desktop-grow" />}
+          <NavHeadControls algolia={Boolean(algolia)} darkMode={Boolean(darkMode)} docsUrl={docsUrl} />
+          <NavHeadSecondary topNavigation={topNavigation} hasNavMaxWidth={hasNavMaxWidth} />
         </div>
       </div>
     </nav>
@@ -522,52 +558,174 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
   }
 }`
 
-  // A viewport without room for the sticky top nav: a scroll down hides the category tabs, or on a short one the whole
-  // top nav (initScrollDirection.ts)
+  // A viewport without room for the sticky top nav:
+  // - At the top of the page (0..--nav-hideable), the hideable header row(s) and both sidebars scroll away 1:1 with
+  //   the page (GPU-composited scroll-driven transform on the header, native sticky flow on the sides, synced height).
+  // - Once out of view mid-page, scrolling up/down plays through a 220ms reveal/hide via --nav-mid-reveal
+  //   (initScrollDirection.ts).
   style += css`
-.top-nav-sticky > :is(.nav-head, .category-tabs) {
-  transition: transform var(--dp-duration-reveal) var(--dp-ease-out);
+.nav-left-sticky {
+  position: sticky;
+  top: var(--nav-head-sticky-offset);
 }
-@media (${viewHeightTopBarStays}px <= height < ${viewHeightHeaderStays}px) {
-  /* The tabs slide under the top bar, which names the category (<NavHeadCategory>), unless they have the keyboard
-     focus. The bar's category keeps them there while it has it. */
-  html:is(.scrolled-down, :has(.nav-head-category:focus-visible)):not(:has(.category-tabs a:focus-visible)) {
-    .has-category-tabs {
-      --nav-tabs-shown-height: 0px;
+.nav-left-height {
+  height: calc(100vh - var(--nav-head-sticky-offset) - var(--block-margin));
+}
+@supports (animation-timeline: scroll()) {
+  @keyframes dp-top-hide-transform {
+    to {
+      transform: translateY(calc(-1 * var(--nav-hide-by, var(--nav-hideable))));
     }
-    .top-nav-sticky {
-      /* The strip the tabs leave lets the pointer through to the page */
+  }
+  @keyframes dp-top-hide {
+    to {
+      --nav-top-hide: var(--nav-hide-by, var(--nav-hideable));
+    }
+  }
+  @media (${viewHeightTopBarStays}px <= height < ${viewHeightHeaderStays}px) {
+    .has-category-tabs .doc-page:has(> .top-nav-sticky) {
+      --nav-hideable: var(--nav-tabs-height, 0px);
+    }
+    .has-category-tabs .doc-page:has(> .top-nav-sticky) .category-tabs {
+      top: min(var(--nav-top-hide), var(--nav-mid-reveal));
+      animation: dp-top-hide-transform linear both, dp-top-hide linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll(root), scroll(root);
+      animation-range: 0px var(--nav-hideable), 0px var(--nav-hideable);
+      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+    }
+    .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-sticky {
+      top: calc(var(--nav-head-sticky-offset) - var(--nav-hideable) + var(--nav-mid-reveal));
+      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+    }
+    .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-height {
+      height: calc(
+        100vh - var(--nav-head-sticky-offset) + max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)) - var(--block-margin)
+      );
+      animation: dp-top-hide linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll(root);
+      animation-range: 0px var(--nav-hideable);
+      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+    }
+    .has-category-tabs .doc-page:has(> .top-nav-sticky) .toc-rail-sticky {
+      top: calc(var(--nav-head-sticky-offset) - var(--nav-hideable) + var(--nav-mid-reveal));
+      max-height: calc(100vh - var(--nav-head-sticky-offset) + max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
+      animation: dp-fade-top linear both, dp-fade-bottom linear both, dp-top-hide linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll(self), scroll(self), scroll(root);
+      animation-range: 0 20px, calc(100% - 20px) 100%, 0px var(--nav-hideable);
+      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+    }
+    html.nav-revealed:not(:has(.nav-head-category:focus-visible)) .has-category-tabs .doc-page:has(> .top-nav-sticky) .category-tabs,
+    html.nav-revealed:not(:has(.nav-head-category:focus-visible)) .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-sticky,
+    html.nav-revealed:not(:has(.nav-head-category:focus-visible)) .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-height,
+    html.nav-revealed:not(:has(.nav-head-category:focus-visible)) .has-category-tabs .doc-page:has(> .top-nav-sticky) .toc-rail-sticky {
+      --nav-mid-reveal: var(--nav-hideable);
+    }
+    /* At scrollY <= 0, reset --nav-mid-reveal immediately (visually a no-op) so the next scroll down rides 1:1 from 0 */
+    html.nav-at-top .has-category-tabs .doc-page:has(> .top-nav-sticky) .category-tabs,
+    html.nav-at-top .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-sticky,
+    html.nav-at-top .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-height,
+    html.nav-at-top .has-category-tabs .doc-page:has(> .top-nav-sticky) .toc-rail-sticky {
+      transition: none;
+    }
+    html:has(.category-tabs a:focus-visible) .has-category-tabs .doc-page:has(> .top-nav-sticky) .category-tabs,
+    html:has(.category-tabs a:focus-visible) .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-sticky,
+    html:has(.category-tabs a:focus-visible) .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-height,
+    html:has(.category-tabs a:focus-visible) .has-category-tabs .doc-page:has(> .top-nav-sticky) .toc-rail-sticky {
+      --nav-mid-reveal: var(--nav-hideable);
+      transition: none;
+    }
+    html:is(.nav-hidden, :has(.nav-head-category:focus-visible)):not(:has(.category-tabs a:focus-visible)) {
+      .has-category-tabs {
+        --nav-tabs-shown-height: 0px;
+      }
+      .top-nav-sticky {
+        pointer-events: none;
+        & > * {
+          pointer-events: auto;
+        }
+        .category-tabs-content {
+          opacity: 0;
+        }
+        .nav-head-category {
+          opacity: 1;
+          visibility: visible;
+        }
+      }
+    }
+  }
+  @media (height < ${viewHeightTopBarStays}px) {
+    .doc-page:has(> .top-nav-sticky),
+    .landing-page:has(> .top-nav-sticky) {
+      --nav-hideable: var(--nav-head-sticky-offset);
+    }
+    .top-nav-sticky > .nav-head,
+    .top-nav-sticky > .category-tabs {
+      --nav-hide-by: calc(var(--nav-hideable) + var(--block-margin));
+      top: min(var(--nav-top-hide), var(--nav-mid-reveal));
+      animation: dp-top-hide-transform linear both, dp-top-hide linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll(root), scroll(root);
+      animation-range: 0px var(--nav-hide-by), 0px var(--nav-hide-by);
+      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+    }
+    .top-nav-sticky ~ * .nav-left-sticky {
+      top: var(--nav-mid-reveal);
+      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+    }
+    .top-nav-sticky ~ * .nav-left-height {
+      height: calc(
+        100vh - var(--nav-head-sticky-offset) + max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)) - var(--block-margin)
+      );
+      animation: dp-top-hide linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll(root);
+      animation-range: 0px var(--nav-hideable);
+      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+    }
+    .top-nav-sticky ~ * .toc-rail-sticky {
+      top: var(--nav-mid-reveal);
+      max-height: calc(100vh - var(--nav-head-sticky-offset) + max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
+      animation: dp-fade-top linear both, dp-fade-bottom linear both, dp-top-hide linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll(self), scroll(self), scroll(root);
+      animation-range: 0 20px, calc(100% - 20px) 100%, 0px var(--nav-hideable);
+      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+    }
+    html.nav-revealed .top-nav-sticky > .nav-head,
+    html.nav-revealed .top-nav-sticky > .category-tabs {
+      --nav-mid-reveal: var(--nav-hide-by);
+    }
+    html.nav-revealed .top-nav-sticky ~ * .nav-left-sticky,
+    html.nav-revealed .top-nav-sticky ~ * .nav-left-height,
+    html.nav-revealed .top-nav-sticky ~ * .toc-rail-sticky {
+      --nav-mid-reveal: var(--nav-hideable);
+    }
+    html.nav-at-top .top-nav-sticky > .nav-head,
+    html.nav-at-top .top-nav-sticky > .category-tabs,
+    html.nav-at-top .top-nav-sticky ~ * .nav-left-sticky,
+    html.nav-at-top .top-nav-sticky ~ * .nav-left-height,
+    html.nav-at-top .top-nav-sticky ~ * .toc-rail-sticky {
+      transition: none;
+    }
+    html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) .top-nav-sticky > .nav-head,
+    html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) .top-nav-sticky > .category-tabs {
+      --nav-mid-reveal: var(--nav-hide-by);
+      transition: none;
+    }
+    html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) .top-nav-sticky ~ * .nav-left-sticky,
+    html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) .top-nav-sticky ~ * .nav-left-height,
+    html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) .top-nav-sticky ~ * .toc-rail-sticky {
+      --nav-mid-reveal: var(--nav-hideable);
+      transition: none;
+    }
+    html.nav-hidden:not(.menu-modal-show) .top-nav-sticky:not(:has(:focus-visible)) {
       pointer-events: none;
-      & > * {
-        pointer-events: auto;
+      & ~ * {
+        --nav-head-shown-height: 0px;
       }
-      .category-tabs {
-        transform: translateY(-100%);
-      }
-      .category-tabs-content {
-        opacity: 0;
-      }
-      .nav-head-category {
-        opacity: 1;
-        visibility: visible;
-      }
-    }
-  }
-}
-@media (height < ${viewHeightTopBarStays}px) {
-  /* Shown at once when focus enters: mid-transition, the browser would scroll the page to the off-screen element */
-  .top-nav-sticky:has(:focus-visible) > :is(.nav-head, .category-tabs) {
-    transition: none;
-  }
-  html.scrolled-down:not(.menu-modal-show) .top-nav-sticky:not(:has(:focus-visible)) {
-    /* The header's box stays in the flow: the strip it leaves lets the pointer through */
-    pointer-events: none;
-    & > :is(.nav-head, .category-tabs) {
-      /* Including the hairline below the last row */
-      transform: translateY(calc(-1 * (var(--nav-head-sticky-offset) + var(--block-margin))));
-    }
-    & ~ * {
-      --nav-head-shown-height: 0px;
     }
   }
 }`
@@ -868,9 +1026,10 @@ function NavHeadLogo() {
     if (window.location.pathname === '/press') return
     ev.preventDefault()
     // Imported lazily: a static import closes a chunk cycle through vike's navigate.ts -> initClientRouter import
-    import('vike/client/router').then(({ navigate }) => {
-      navigate('/press#logo')
-    })
+    void (async () => {
+      const { navigate } = await import('vike/client/router')
+      await navigate('/press#logo')
+    })()
   }
 }
 function isProjectNameShort(name: string) {

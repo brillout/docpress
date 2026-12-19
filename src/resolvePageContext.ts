@@ -81,13 +81,16 @@ function resolvePageContext(pageContext: PageContextServer) {
   const choices = config.choices && resolveChoices(config.choices)
 
   // "On this page": the page's `##` and `###` headings
-  const tocItems = pageSections
-    .filter((pageSection) => pageSection.pageSectionId !== null && [2, 3].includes(pageSection.pageSectionLevel))
-    .map((pageSection) => ({
-      id: pageSection.pageSectionId!,
-      title: pageSection.pageSectionTitle,
-      level: pageSection.pageSectionLevel,
-    }))
+  const tocItems: { id: string; title: string; level: number }[] = []
+  for (const pageSection of pageSections) {
+    if (pageSection.pageSectionId !== null && [2, 3].includes(pageSection.pageSectionLevel)) {
+      tocItems.push({
+        id: pageSection.pageSectionId,
+        title: pageSection.pageSectionTitle,
+        level: pageSection.pageSectionLevel,
+      })
+    }
+  }
 
   const { categories, breadcrumb, pagePrev, pageNext } = getPageNavigation(headingsResolved, urlPathname)
 
@@ -132,7 +135,7 @@ function getPageNavigation(headings: HeadingResolved[], urlPathname: string) {
       group = null
     }
     if (heading.level === 4) group = heading.titleInNav
-    if (heading.level === 2 && heading.url && heading.url !== '/') {
+    if (heading.level === 2 && typeof heading.url === 'string' && heading.url !== '' && heading.url !== '/') {
       const page = { url: heading.url, title: heading.titleInNav }
       const category = categories[categories.length - 1]
       category?.pages.push(page)
@@ -145,8 +148,8 @@ function getPageNavigation(headings: HeadingResolved[], urlPathname: string) {
   }
   const index = pages.findIndex((page) => page.url === urlPathname)
   // Detached pages (not in the navigation) have neither
-  const pagePrev: PageLink | null = index > 0 ? pages[index - 1]! : null
-  const pageNext: PageLink | null = index !== -1 && index < pages.length - 1 ? pages[index + 1]! : null
+  const pagePrev: PageLink | null = index > 0 ? (pages[index - 1] ?? null) : null
+  const pageNext: PageLink | null = index !== -1 ? (pages[index + 1] ?? null) : null
   return { categories, breadcrumb, pagePrev, pageNext }
 }
 
@@ -199,25 +202,33 @@ function getTitles(activeHeading: HeadingResolved | HeadingDetachedResolved, url
   return { documentTitle, isLandingPage, pageTitle }
 }
 
+function formatKnownUrls(
+  headingsResolved: HeadingResolved[],
+  headingsDetachedResolved: HeadingDetachedResolved[],
+): string {
+  return (
+    '\n' +
+    [...headingsResolved, ...headingsDetachedResolved]
+      .map((h) => h.url)
+      .filter((url): url is string => typeof url === 'string' && url !== '')
+      .sort((a, b) => a.localeCompare(b))
+      .map((url) => `  ${url}`)
+      .join('\n')
+  )
+}
+
 function getActiveHeading(
   headingsResolved: HeadingResolved[],
   headingsDetachedResolved: HeadingDetachedResolved[],
   urlPathname: string,
 ) {
-  const URLs =
-    '\n' +
-    [...headingsResolved, ...headingsDetachedResolved]
-      .map((h) => h.url)
-      .filter(Boolean)
-      .sort()
-      .map((url) => `  ${url}`)
-      .join('\n')
+  const URLs = formatKnownUrls(headingsResolved, headingsDetachedResolved)
   const errNotFound = `URL ${pc.bold(urlPathname)} not found in following URLs:${URLs}`
   const errFoundTwice = `URL ${pc.bold(urlPathname)} found twice in following URLs:${URLs}`
   let activeHeading: HeadingResolved | HeadingDetachedResolved | null = null
   let activeCategoryName = 'Miscellaneous'
   let headingCategory: string | undefined
-  assert(urlPathname)
+  assert(urlPathname !== '')
   for (const heading of headingsResolved) {
     if (heading.level === 1) {
       headingCategory = heading.title
@@ -225,22 +236,24 @@ function getActiveHeading(
     if (heading.url === urlPathname) {
       assertUsage(!activeHeading, errFoundTwice)
       activeHeading = heading
-      assert(headingCategory)
+      assert(headingCategory !== undefined && headingCategory !== '')
       activeCategoryName = headingCategory
       assert(heading.level === 2, { pageUrl: urlPathname, heading })
       break
     }
   }
   const isDetachedPage = !activeHeading
-  if (!activeHeading) {
+  {
     const found = headingsDetachedResolved.filter(({ url }) => urlPathname === url)
-    if (found.length > 0) {
+    const [detached] = found
+    if (detached) {
       assertUsage(found.length === 1, errFoundTwice)
-      activeHeading = found[0]!
+      assertUsage(!activeHeading, errFoundTwice)
+      activeHeading = detached
     }
   }
   assertUsage(activeHeading, errNotFound)
-  if (activeHeading.category) activeCategoryName = activeHeading.category
+  if (activeHeading.category !== undefined && activeHeading.category !== '') activeCategoryName = activeHeading.category
   return { activeHeading, isDetachedPage, activeCategoryName }
 }
 

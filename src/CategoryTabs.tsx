@@ -2,9 +2,9 @@ export { CategoryTabs }
 export { NavHeadCategory }
 
 import React from 'react'
-import { usePageContext } from './renderer/usePageContext.js'
+import { usePageContext } from './utils/usePageContext.js'
 import { parseMarkdownMini } from './parseMarkdownMini.js'
-import { bodyMaxWidth, barShadow } from './Layout.js'
+import { bodyMaxWidth, barShadow } from './layoutConstants.js'
 import { cls } from './utils/cls.js'
 import './CategoryTabs.css'
 
@@ -30,7 +30,9 @@ function CategoryTabs() {
                 aria-current={isCurrent ? 'true' : undefined}
                 style={{ '--color-category': color }}
               >
-                {titleIcon && <img src={titleIcon} alt="" className="category-tab-icon" />}
+                {titleIcon !== undefined && titleIcon !== '' && (
+                  <img src={titleIcon} alt="" className="category-tab-icon" />
+                )}
                 {parseMarkdownMini(title)}
               </a>
             ),
@@ -43,11 +45,12 @@ function CategoryTabs() {
 // The current category in the top bar, after the logo: shown while only the tabs are hidden (Layout.tsx)
 function NavHeadCategory() {
   const category = usePageContext().resolved.categories.find((category) => category.isCurrent)
+  // Detached pages and the landing page have no current category
   if (!category?.pages[0]) return null
   const { title, titleIcon, color, pages } = category
   return (
     <a href={pages[0].url} className="category-tab is-current nav-head-category" style={{ '--color-category': color }}>
-      {titleIcon && <img src={titleIcon} alt="" />}
+      {titleIcon !== undefined && titleIcon !== '' && <img src={titleIcon} alt="" />}
       {parseMarkdownMini(title)}
     </a>
   )

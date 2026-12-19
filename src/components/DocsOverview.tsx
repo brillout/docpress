@@ -1,9 +1,10 @@
 export { DocsOverview }
 
 import React from 'react'
-import { usePageContext } from '../renderer/usePageContext.js'
+import { usePageContext } from '../utils/usePageContext.js'
 import { parseMarkdownMini } from '../parseMarkdownMini.js'
 import { SearchLink } from '../docsearch/SearchLink.js'
+import { assert } from '../utils/assert.js'
 import './DocsOverview.css'
 
 const pagesPerCategory = 5
@@ -43,12 +44,13 @@ function DocsOverview({
   }
   const startHrefs = new Set(start.map((link) => link.href))
   const browse = categories.filter((category) => !category.pages.every((page) => startHrefs.has(page.url)))
+  const hasTitle = title !== undefined && title !== ''
   return (
     <div className="docs-overview">
-      {title && (
+      {hasTitle && (
         <header className="docs-overview-hero">
           <h1>{title}</h1>
-          {children && <div className="docs-overview-lead">{children}</div>}
+          {children !== undefined && children !== null && <div className="docs-overview-lead">{children}</div>}
           {algolia && <SearchLink className="docs-overview-search" label="Search the docs" />}
         </header>
       )}
@@ -59,6 +61,7 @@ function DocsOverview({
           <div className="docs-overview-start">
             {start.map((link) => {
               const found = findPage(link.href)
+              const startIcon = found?.category.titleIcon
               return (
                 <a
                   key={link.href}
@@ -66,12 +69,14 @@ function DocsOverview({
                   className="docs-overview-link docs-overview-start-card scale-on-press-subtle"
                   style={{ '--color-category': found?.category.color }}
                 >
-                  {found?.category.titleIcon && <CategoryIcon src={found.category.titleIcon} />}
+                  {startIcon !== undefined && startIcon !== '' && <CategoryIcon src={startIcon} />}
                   <span className="docs-overview-start-text">
                     <span className="docs-overview-start-title">
                       {link.title ?? parseMarkdownMini(found?.page.title ?? link.href)}
                     </span>
-                    {link.description && <span className="docs-overview-description">{link.description}</span>}
+                    {link.description !== undefined && link.description !== '' && (
+                      <span className="docs-overview-description">{link.description}</span>
+                    )}
                   </span>
                   <ArrowIcon />
                 </a>
@@ -81,32 +86,38 @@ function DocsOverview({
         </section>
       )}
       <section className="docs-overview-section">
-        {title && <h2 className="docs-overview-heading">Browse the docs</h2>}
+        {hasTitle && <h2 className="docs-overview-heading">Browse the docs</h2>}
         <div className="docs-overview-grid">
-          {browse.map(({ title, titleIcon, color, description, pages }, i) => (
-            <div key={i} className="docs-overview-card" style={{ '--color-category': color }}>
-              <a href={pages[0]!.url} className="docs-overview-link docs-overview-card-head">
-                {titleIcon && <CategoryIcon src={titleIcon} />}
-                <span className="docs-overview-card-title">{parseMarkdownMini(title)}</span>
-              </a>
-              {description && <p className="docs-overview-description">{description}</p>}
-              <ul>
-                {pages.slice(0, pagesPerCategory).map((page) => (
-                  <li key={page.url}>
-                    <a href={page.url} className="docs-overview-link">
-                      {parseMarkdownMini(page.title)}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-              {pages.length > pagesPerCategory && (
-                <a href={pages[0]!.url} className="docs-overview-link docs-overview-all">
-                  All {pages.length} pages
-                  <ArrowIcon />
+          {browse.map(({ title, titleIcon, color, description, pages }, i) => {
+            const firstPage = pages[0]
+            assert(firstPage)
+            return (
+              <div key={i} className="docs-overview-card" style={{ '--color-category': color }}>
+                <a href={firstPage.url} className="docs-overview-link docs-overview-card-head">
+                  {titleIcon !== undefined && titleIcon !== '' && <CategoryIcon src={titleIcon} />}
+                  <span className="docs-overview-card-title">{parseMarkdownMini(title)}</span>
                 </a>
-              )}
-            </div>
-          ))}
+                {description !== undefined && description !== '' && (
+                  <p className="docs-overview-description">{description}</p>
+                )}
+                <ul>
+                  {pages.slice(0, pagesPerCategory).map((page) => (
+                    <li key={page.url}>
+                      <a href={page.url} className="docs-overview-link">
+                        {parseMarkdownMini(page.title)}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                {pages.length > pagesPerCategory && (
+                  <a href={firstPage.url} className="docs-overview-link docs-overview-all">
+                    All {pages.length} pages
+                    <ArrowIcon />
+                  </a>
+                )}
+              </div>
+            )
+          })}
         </div>
       </section>
     </div>

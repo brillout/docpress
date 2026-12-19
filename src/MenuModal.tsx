@@ -1,9 +1,9 @@
 export { MenuModal }
 
 import React from 'react'
-import { usePageContext } from './renderer/usePageContext.js'
+import { usePageContext } from './utils/usePageContext.js'
 import { css } from './utils/css.js'
-import { viewDesktop, viewTablet, viewMobile } from './Layout.js'
+import { viewDesktop, viewTablet, viewMobile } from './layoutConstants.js'
 import { menuPaddingX } from './MenuModal/NavigationWithColumnLayout.js'
 import { ExternalLinks } from './ExternalLinks.js'
 import { Style } from './utils/Style.js'

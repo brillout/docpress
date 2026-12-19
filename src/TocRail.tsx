@@ -1,7 +1,7 @@
 export { TocRail }
 
 import React, { useEffect, useState } from 'react'
-import { usePageContext } from './renderer/usePageContext.js'
+import { usePageContext } from './utils/usePageContext.js'
 import { parseMarkdownMini } from './parseMarkdownMini.js'
 import { cls } from './utils/cls.js'
 import './TocRail.css'
@@ -56,6 +56,7 @@ function BackToTop({ withProgress }: { withProgress: boolean }) {
       className="toc-back-to-top"
       onClick={() => {
         const isReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        window.dispatchEvent(new Event('dp:scroll-to-top'))
         window.scrollTo({ top: 0, behavior: isReducedMotion ? 'auto' : 'smooth' })
       }}
     >
@@ -82,20 +83,46 @@ function useActiveSection(tocItems: { id: string }[], withProgress: boolean) {
   const ids = tocItems.map((item) => item.id)
   const idsKey = ids.join(' ')
   useEffect(() => {
-    if (ids.length === 0) return
+    if (ids.length === 0) return undefined
     let frame: number | null = null
     let jump: { id: string; scrollY: number } | null = null
     // With progress: the thumb painted, gliding towards its target (see glide())
     let painted: Thumb | null = null
     let paintedAt = 0
     const onJump = () => {
-      let id = ''
-      // A malformed hash (e.g. `#%`) is no section's
-      try {
-        id = decodeURIComponent(window.location.hash.slice(1))
-      } catch {}
-      jump = id ? { id, scrollY: window.scrollY } : null
+      const id = decodeHash(window.location.hash)
+      jump = id !== '' ? { id, scrollY: window.scrollY } : null
       onScroll()
+    }
+    const updateProgress = ({
+      rail,
+      list,
+      items,
+      listTop,
+      page,
+    }: {
+      rail: HTMLElement
+      list: HTMLElement
+      items: HTMLElement[]
+      listTop: number
+      page: Page
+    }) => {
+      // All measurements before the first write (a write followed by a read forces a layout)
+      const rows = items.map((item) => {
+        const rect = item.getBoundingClientRect()
+        return { top: rect.top - listTop, height: rect.height }
+      })
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight
+      const pageProgress = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 1
+      const now = performance.now()
+      const { thumb, isSettled } = glide(painted ?? readThumb(list), getProgressThumb(page, rows), now - paintedAt)
+      paintedAt = now
+      painted = thumb
+      // Attributes (not classes): React re-renders the class names
+      items.forEach((item, i) => item.toggleAttribute('data-visible', (page.sections[i]?.onScreen ?? 0) > 0))
+      paintThumb(list, thumb)
+      rail.style.setProperty('--page-progress', String(pageProgress))
+      if (!isSettled) onScroll()
     }
     const update = () => {
       frame = null
@@ -107,39 +134,20 @@ function useActiveSection(tocItems: { id: string }[], withProgress: boolean) {
       if (jump && Math.abs(window.scrollY - jump.scrollY) >= 8) jump = null
       const jumpedTo = jump ? ids.indexOf(jump.id) : -1
       const page = measurePage(ids, rail, jumpedTo)
-      let activeIndex = 0
-      page.sections.forEach((section, i) => {
-        if (section && section.start <= page.line) activeIndex = i
-      })
-      if (jumpedTo !== -1) activeIndex = jumpedTo
-      setActiveIndex(activeIndex)
+      const nextActive = findActiveSectionIndex(page, jumpedTo)
+      setActiveIndex(nextActive)
       const items = Array.from(list.querySelectorAll<HTMLElement>('.toc-item'))
       const listTop = list.getBoundingClientRect().top
       if (withProgress) {
-        // All measurements before the first write (a write followed by a read forces a layout)
-        const rows = items.map((item) => {
-          const rect = item.getBoundingClientRect()
-          return { top: rect.top - listTop, height: rect.height }
-        })
-        const scrollable = document.documentElement.scrollHeight - window.innerHeight
-        const pageProgress = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 1
-        const now = performance.now()
-        const { thumb, isSettled } = glide(painted ?? readThumb(list), getProgressThumb(page, rows), now - paintedAt)
-        paintedAt = now
-        painted = thumb
-        // Attributes (not classes): React re-renders the class names
-        items.forEach((item, i) => item.toggleAttribute('data-visible', !!page.sections[i]?.onScreen))
-        paintThumb(list, thumb)
-        rail.style.setProperty('--page-progress', String(pageProgress))
-        if (!isSettled) onScroll()
+        updateProgress({ rail, list, items, listTop, page })
       } else {
-        const rect = items[activeIndex]?.getBoundingClientRect()
+        const rect = items[nextActive]?.getBoundingClientRect()
         paintThumb(list, { top: rect ? rect.top - listTop : 0, height: rect?.height ?? 0 })
       }
       rail.toggleAttribute('data-scrolled', window.scrollY > 200)
     }
     const onScroll = () => {
-      if (frame === null) frame = requestAnimationFrame(update)
+      frame ??= requestAnimationFrame(update)
     }
     onJump()
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -165,6 +173,24 @@ type Page = ReturnType<typeof measurePage>
 type Section = { start: number; end: number; onScreen: number }
 type Thumb = { top: number; height: number }
 
+function decodeHash(hash: string): string {
+  try {
+    return decodeURIComponent(hash.slice(1))
+  } catch (err) {
+    if (err instanceof URIError) return ''
+    throw err
+  }
+}
+
+function findActiveSectionIndex(page: Page, jumpedTo: number): number {
+  if (jumpedTo !== -1) return jumpedTo
+  let activeIndex = 0
+  page.sections.forEach((section, i) => {
+    if (section && section.start <= page.line) activeIndex = i
+  })
+  return activeIndex
+}
+
 // The sections (null: not rendered, e.g. an unselected choice), the part of the page on screen, and the reading line
 function measurePage(ids: string[], rail: HTMLElement, jumpedTo: number) {
   // The n-th element with the n-th occurrence of an id (a page can repeat a heading)
@@ -173,7 +199,7 @@ function measurePage(ids: string[], rail: HTMLElement, jumpedTo: number) {
     const occurrence = (occurrences.get(id) ?? -1) + 1
     occurrences.set(id, occurrence)
     const heading = document.querySelectorAll(`[id="${CSS.escape(id)}"]`)[occurrence]
-    return heading?.getClientRects().length ? heading : null
+    return heading && heading.getClientRects().length > 0 ? heading : null
   })
   const tops = headings.map((heading) => (heading ? heading.getBoundingClientRect().top : null))
   // Below the top nav as shown (+17: a jumped-to heading's 16px gap and a px); after a jump, below where the heading landed
@@ -207,8 +233,8 @@ function getProgressThumb(page: Page, rows: { top: number; height: number }[]): 
   let thumbTop: number | null = null
   let thumbBottom = 0
   page.sections.forEach((section, i) => {
-    const row = rows[i]!
-    if (section?.onScreen) {
+    const row = rows[i]
+    if (row && section && section.onScreen > 0) {
       const length = Math.max(1, section.end - section.start)
       thumbTop ??= row.top + ((Math.max(section.start, page.viewTop) - section.start) / length) * row.height
       thumbBottom = row.top + ((Math.min(section.end, page.viewBottom) - section.start) / length) * row.height
@@ -220,7 +246,8 @@ function getProgressThumb(page: Page, rows: { top: number; height: number }[]): 
   if (height >= thumbMin) return { top: thumbTop, height }
   // Never a sliver (e.g. in a long section): over the part on screen, sliding down the list like a scrollbar's thumb.
   // Both edges only move down as the page does: the thumb moves with every scroll, never back, and stays in the list.
-  const lastRow = rows[rows.length - 1]!
+  const lastRow = rows[rows.length - 1]
+  if (!lastRow) return { top: thumbTop, height: thumbMin }
   const listHeight = lastRow.top + lastRow.height
   const top = Math.max(thumbBottom - thumbMin, (thumbTop * (listHeight - thumbMin)) / listHeight)
   return { top, height: thumbMin }
@@ -243,10 +270,14 @@ function glide(from: Thumb, to: Thumb, frameTime: number): { thumb: Thumb; isSet
 const glideTime = 60
 
 // What's painted, e.g. by the previous page (upon client-side navigation, the list is reused)
+function parsePx(value: string): number {
+  const parsed = parseFloat(value)
+  return Number.isFinite(parsed) ? parsed : 0
+}
 function readThumb(list: HTMLElement): Thumb {
   return {
-    top: parseFloat(list.style.getPropertyValue('--thumb-top')) || 0,
-    height: parseFloat(list.style.getPropertyValue('--thumb-height')) || 0,
+    top: parsePx(list.style.getPropertyValue('--thumb-top')),
+    height: parsePx(list.style.getPropertyValue('--thumb-height')),
   }
 }
 

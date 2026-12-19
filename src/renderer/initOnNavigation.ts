@@ -16,20 +16,11 @@ function initOnNavigation() {
 
 function onLinkClick(ev: MouseEvent) {
   if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return
-  const linkTag = findLinkTag(ev.target as HTMLElement)
+  // Clicks on document or non-element nodes cannot target an anchor element
+  if (!(ev.target instanceof Element)) return
+  const linkTag = ev.target.closest('a[href]')
   if (!linkTag) return
   const href = linkTag.getAttribute('href')
-  if (!href) return
-  if (!href.startsWith('/') && !href.startsWith('#')) return
+  if (href === null || (!href.startsWith('/') && !href.startsWith('#'))) return
   onNavigation()
-}
-function findLinkTag(target: HTMLElement): null | HTMLElement {
-  while (target.tagName !== 'A') {
-    const { parentNode } = target
-    if (!parentNode) {
-      return null
-    }
-    target = parentNode as HTMLElement
-  }
-  return target
 }

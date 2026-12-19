@@ -7,9 +7,12 @@ import { getPageElement } from './getPageElement.js'
 import type { PageContextServer } from 'vike/types'
 import type { Config } from '../types/Config.js'
 import { applyTheme_SSR } from '../theme/applyTheme.js'
-import { setApplePlatform_SSR } from '../docsearch/SearchLink.js'
 
-async function onRenderHtml(pageContext: PageContextServer): Promise<any> {
+// Sets `dp-apple` before the first paint so SearchLink's shortcut hint (`⌘K` vs `Ctrl K`) never shifts after hydration
+const setApplePlatform_SSR =
+  "if(/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent))document.documentElement.classList.add('dp-apple')"
+
+function onRenderHtml(pageContext: PageContextServer) {
   const page = getPageElement(pageContext)
 
   const { isLandingPage } = pageContext.resolved

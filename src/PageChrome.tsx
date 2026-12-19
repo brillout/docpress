@@ -2,7 +2,7 @@ export { PageHeader }
 export { PageFooter }
 
 import React from 'react'
-import { usePageContext } from './renderer/usePageContext.js'
+import { usePageContext } from './utils/usePageContext.js'
 import { parseMarkdownMini } from './parseMarkdownMini.js'
 import { EditLink } from './EditLink.js'
 import { pageToMarkdown } from './pageToMarkdown.js'
@@ -35,7 +35,14 @@ function CopyPageButton() {
   // The label doesn't change (the button keeps its width): the icon and a screen reader announcement show the status
   return (
     <>
-      <button type="button" className="copy-page-button scale-on-press" onClick={() => copy(pageToMarkdown())}>
+      <button
+        type="button"
+        className="copy-page-button scale-on-press"
+        onClick={() => {
+          const markdown = pageToMarkdown()
+          if (markdown !== undefined) void copy(markdown)
+        }}
+      >
         <CopyStatusIcon status={status} />
         <span className="copy-page-label">Copy page</span>
       </button>
@@ -50,7 +57,7 @@ function PageFooter() {
   const { pagePrev, pageNext } = pageContext.resolved
   return (
     <footer className="page-footer">
-      {(pagePrev || pageNext) && (
+      {(pagePrev !== null || pageNext !== null) && (
         <nav className="page-pagination" aria-label="Pagination">
           {pagePrev ? (
             <a href={pagePrev.url} rel="prev" className="page-pagination-link scale-on-press-subtle">

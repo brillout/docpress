@@ -4,10 +4,10 @@ export { menuPaddingX }
 import React, { useEffect, useState } from 'react'
 import { assert } from '../utils/server.js'
 import { getViewportWidth } from '../utils/getViewportWidth.js'
-import { viewTablet, navLeftWidthMax, navLeftWidthMin, bodyMaxWidth } from '../Layout.js'
+import { viewTablet, navLeftWidthMax, navLeftWidthMin, bodyMaxWidth } from '../layoutConstants.js'
 import { Collapsible } from './Collapsible.js'
 import { ColumnMap, getNavItemsWithComputed, NavItem, NavItemComponent, NavItemComputed } from '../NavItemComponent.js'
-import { usePageContext } from '../renderer/usePageContext.js'
+import { usePageContext } from '../utils/usePageContext.js'
 import './NavigationWithColumnLayout.css'
 import { Style } from '../utils/Style.js'
 import { css } from '../utils/css.js'
@@ -48,52 +48,7 @@ function NavigationWithColumnLayout(props: { navItems: NavItem[] }) {
       <Style>{getStyle()}</Style>
       <div id="menu-navigation-container" className="navigation-content">
         {navItemsByColumnLayouts.map((columnLayout, i) => (
-          <div id={`menu-navigation-${i}`} className="menu-navigation-content" key={i}>
-            {columnLayout.isFullWidthCategory ? (
-              <div className="columns-wrapper">
-                <Collapsible
-                  head={<NavItemComponent navItem={columnLayout.navItemLevel1} />}
-                  disabled={maxColumns > 1}
-                  collapsedInit={!columnLayout.navItemLevel1.isRelevant}
-                  marginBottomOnExpand={marginBottomOnExpand}
-                >
-                  <div className="menu-columns collapsible">
-                    {columnLayout.columns.map((column, j) => (
-                      <div key={j} className="menu-column">
-                        {column.navItems.map((navItem, k) => (
-                          <NavItemComponent key={k} navItem={navItem} />
-                        ))}
-                      </div>
-                    ))}
-                    <CategoryBorder navItemLevel1={columnLayout.navItemLevel1} />
-                  </div>
-                </Collapsible>
-              </div>
-            ) : (
-              <div className="columns-wrapper">
-                <div className="menu-columns">
-                  {columnLayout.columns.map((column, j) => (
-                    <div key={j} className="menu-column">
-                      {column.categories.map((category, k) => (
-                        <Collapsible
-                          key={k}
-                          head={<NavItemComponent navItem={category.navItemLevel1} />}
-                          disabled={maxColumns > 1}
-                          collapsedInit={!category.navItemLevel1.isRelevant}
-                          marginBottomOnExpand={marginBottomOnExpand}
-                        >
-                          {category.navItems.map((navItem, l) => (
-                            <NavItemComponent key={l} navItem={navItem} />
-                          ))}
-                          <CategoryBorder navItemLevel1={category.navItemLevel1} />
-                        </Collapsible>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <MenuColumnLayout key={i} columnLayout={columnLayout} index={i} maxColumns={maxColumns} />
         ))}
       </div>
     </>
@@ -194,6 +149,75 @@ function NavigationWithColumnLayout(props: { navItems: NavItem[] }) {
     return style
   }
 }
+function MenuColumnLayout({
+  columnLayout,
+  index,
+  maxColumns,
+}: {
+  columnLayout: NavItemsByColumnLayout
+  index: number
+  maxColumns: number
+}) {
+  return (
+    <div id={`menu-navigation-${index}`} className="menu-navigation-content">
+      {columnLayout.isFullWidthCategory ? (
+        <div className="columns-wrapper">
+          <Collapsible
+            head={<NavItemComponent navItem={columnLayout.navItemLevel1} />}
+            disabled={maxColumns > 1}
+            collapsedInit={!columnLayout.navItemLevel1.isRelevant}
+            marginBottomOnExpand={marginBottomOnExpand}
+          >
+            <div className="menu-columns collapsible">
+              {columnLayout.columns.map((column, j) => (
+                <div key={j} className="menu-column">
+                  {column.navItems.map((navItem, k) => (
+                    <NavItemComponent key={k} navItem={navItem} />
+                  ))}
+                </div>
+              ))}
+              <CategoryBorder navItemLevel1={columnLayout.navItemLevel1} />
+            </div>
+          </Collapsible>
+        </div>
+      ) : (
+        <div className="columns-wrapper">
+          <div className="menu-columns">
+            {columnLayout.columns.map((column, j) => (
+              <MenuCategoryColumn key={j} categories={column.categories} maxColumns={maxColumns} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+function MenuCategoryColumn({
+  categories,
+  maxColumns,
+}: {
+  categories: { navItemLevel1: NavItemComputed; navItems: NavItemComputed[] }[]
+  maxColumns: number
+}) {
+  return (
+    <div className="menu-column">
+      {categories.map((category, k) => (
+        <Collapsible
+          key={k}
+          head={<NavItemComponent navItem={category.navItemLevel1} />}
+          disabled={maxColumns > 1}
+          collapsedInit={!category.navItemLevel1.isRelevant}
+          marginBottomOnExpand={marginBottomOnExpand}
+        >
+          {category.navItems.map((navItem, l) => (
+            <NavItemComponent key={l} navItem={navItem} />
+          ))}
+          <CategoryBorder navItemLevel1={category.navItemLevel1} />
+        </Collapsible>
+      ))}
+    </div>
+  )
+}
 function CategoryBorder({ navItemLevel1 }: { navItemLevel1: NavItemComputed }) {
   assert(navItemLevel1.level === 1)
   return <div className="category-border" style={{ background: navItemLevel1.color! }} />
@@ -275,7 +299,7 @@ function getBalancedNumberOfColumns(columnEntries: ColumnEntry[], numberOfColumn
   const getEntryHeight = (columnEntry: ColumnEntry) =>
     columnEntry.navItems.reduce((height, navItem) => height + (rowHeights[navItem.level] ?? 0), 0)
   const getHeight = (numberOfColumns: number) => {
-    const columnHeights: number[] = []
+    const columnHeights: (number | undefined)[] = []
     columnEntries.forEach((columnEntry) => {
       const idx = getColumnIndex(columnEntry, numberOfColumns)
       const height = columnHeights[idx]

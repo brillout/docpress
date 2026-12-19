@@ -2,11 +2,12 @@ export { ChoiceGroup, ChoiceGroupContainer }
 
 import type { ChoiceGroup as TChoiceGroup, ChoiceGroupWithParent } from '../types.js'
 import React, { useId, useRef, useState } from 'react'
-import { usePageContext } from '../../renderer/usePageContext.js'
+import { usePageContext } from '../../utils/usePageContext.js'
 import { useCurrentSelection } from '../hooks/useCurrentSelection.js'
 import { useRestoreScroll } from '../hooks/useRestoreScroll.js'
 import { getAvailableChoice } from '../utils/getAvailableChoice.js'
 import { cls } from '../../utils/cls.js'
+import { assert } from '../../utils/assert.js'
 import './ChoiceGroup.css'
 
 function ChoiceGroupContainer({
@@ -70,20 +71,26 @@ function CustomSelect({ choiceGroup }: { choiceGroup: ChoiceGroupWithParent }) {
     parentChoiceGroup,
     isBuiltIn,
   } = choiceGroup
-  const choices = (isBuiltIn ? choiceGroup : choicesAll![groupName]!).choices
+  const choiceDef = isBuiltIn ? choiceGroup : choicesAll?.[groupName]
+  assert(choiceDef)
+  const { choices } = choiceDef
   const [selectedChoiceStored, setSelectedChoice] = useCurrentSelection(groupName, defaultChoice)
   const selectedChoice = getAvailableChoice(selectedChoiceStored, choices, absentChoices, defaultChoice)
   const [expanded, setExpanded] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
   const lastPointerType = useRef<React.PointerEvent['pointerType']>('mouse')
 
-  let [parentSelectedChoice] = useCurrentSelection(parentChoiceGroup?.name || '', parentChoiceGroup?.default || '')
+  let [parentSelectedChoice] = useCurrentSelection(parentChoiceGroup?.name ?? '', parentChoiceGroup?.default ?? '')
   let isHidden = hidden
   const setPrevPosition = useRestoreScroll([selectedChoice])
 
   if (parentChoiceGroup) {
-    const { choices, absentChoices, default: defaultChoice } = parentChoiceGroup
-    parentSelectedChoice = getAvailableChoice(parentSelectedChoice, choices, absentChoices, defaultChoice)
+    parentSelectedChoice = getAvailableChoice(
+      parentSelectedChoice,
+      parentChoiceGroup.choices,
+      parentChoiceGroup.absentChoices,
+      parentChoiceGroup.default,
+    )
     isHidden = !parentChoiceGroup.choices.includes(parentSelectedChoice)
   }
   const isEmptyChoice = (choice: string) => emptyChoices.includes(choice)
@@ -136,14 +143,17 @@ function CustomSelect({ choiceGroup }: { choiceGroup: ChoiceGroupWithParent }) {
             // handler, which cancels it (mouse cycling).
             onChange={(e) => {
               // Like the mouse path: keep the code block in place while the page's other blocks switch too
-              setPrevPosition(e.currentTarget.closest('label')!)
+              const label = e.currentTarget.closest('label')
+              if (label) setPrevPosition(label)
               setSelectedChoice(choice)
             }}
             onClick={(e) => e.stopPropagation()}
           />
           <span className="choice-select__option-content">
-            <span className={cls(['choice-select__option-icon', iconMono && 'dp-icon-mono'])}>
-              {icon && <img src={icon} alt="" aria-hidden="true" style={{ ...iconStyle, ...iconStyleDropdown }} />}
+            <span className={cls(['choice-select__option-icon', iconMono === true && 'dp-icon-mono'])}>
+              {icon !== undefined && icon !== '' && (
+                <img src={icon} alt="" aria-hidden="true" style={{ ...iconStyle, ...iconStyleDropdown }} />
+              )}
             </span>
             <span className="choice-select__option-label" data-label={choice}>
               {choice}
@@ -158,7 +168,8 @@ function CustomSelect({ choiceGroup }: { choiceGroup: ChoiceGroupWithParent }) {
 
   function next() {
     const nextIndex = (selectedIndex + 1) % filteredChoices.length
-    setSelectedChoice(filteredChoices[nextIndex]!.name)
+    const nextChoice = filteredChoices[nextIndex]
+    if (nextChoice) setSelectedChoice(nextChoice.name)
   }
   function handleOnClick(e: React.MouseEvent<HTMLLabelElement, MouseEvent>, choice: string) {
     e.preventDefault()

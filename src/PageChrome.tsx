@@ -11,7 +11,8 @@ import './PageChrome.css'
 
 // Breadcrumb, title, and "Copy page"
 function PageHeader({ title }: { title: React.JSX.Element }) {
-  const { breadcrumb } = usePageContext().resolved
+  const pageContext = usePageContext()
+  const { breadcrumb } = pageContext.resolved
   return (
     <header className="page-header">
       {breadcrumb.length > 0 && (
@@ -23,7 +24,7 @@ function PageHeader({ title }: { title: React.JSX.Element }) {
       )}
       <div className="page-title-row">
         <h1>{title}</h1>
-        <CopyPageButton />
+        <CopyPageButton key={pageContext.urlPathname} />
       </div>
     </header>
   )

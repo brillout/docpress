@@ -1,6 +1,6 @@
 export { TocRail }
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { usePageContext } from './utils/usePageContext.js'
 import { parseMarkdownMini } from './parseMarkdownMini.js'
 import { cls } from './utils/cls.js'
@@ -13,9 +13,15 @@ function TocRail() {
   const pageContext = usePageContext()
   const { tocItems } = pageContext.resolved
   const { tocProgress } = pageContext.globalContext.config.docpress
-  const activeIndex = useActiveSection(tocItems, !!tocProgress)
+  const { activeIndex, jumpToIndex } = useActiveSection(tocItems, !!tocProgress)
   // Empty, the column is still reserved: the page content doesn't shift between pages with and without sections
   if (tocItems.length === 0) return <div id="toc-rail" />
+  const seenIds = new Map<string, number>()
+  const occurrences = tocItems.map((item) => {
+    const count = seenIds.get(item.id) ?? 0
+    seenIds.set(item.id, count + 1)
+    return count
+  })
   return (
     <div id="toc-rail">
       <nav
@@ -27,18 +33,36 @@ function TocRail() {
         </div>
         <div className="toc-list">
           <ul>
-            {tocItems.map((item, i) => (
-              // A page can repeat a heading (same id)
-              <li key={i}>
-                <a
-                  href={`#${item.id}`}
-                  className={cls(['toc-item', `toc-item-level-${item.level}`, i === activeIndex && 'toc-item-active'])}
-                  aria-current={i === activeIndex ? 'location' : undefined}
-                >
-                  {parseMarkdownMini(item.title)}
-                </a>
-              </li>
-            ))}
+            {tocItems.map((item, i) => {
+              const occurrence = occurrences[i] ?? 0
+              return (
+                // A page can repeat a heading (same id)
+                <li key={i}>
+                  <a
+                    href={`#${item.id}`}
+                    className={cls([
+                      'toc-item',
+                      `toc-item-level-${item.level}`,
+                      i === activeIndex && 'toc-item-active',
+                    ])}
+                    aria-current={i === activeIndex ? 'location' : undefined}
+                    onClick={
+                      occurrence > 0
+                        ? (ev) => {
+                            ev.preventDefault()
+                            const target = document.querySelectorAll(`[id="${CSS.escape(item.id)}"]`)[occurrence]
+                            target?.scrollIntoView()
+                            history.replaceState(null, '', `#${item.id}`)
+                            jumpToIndex(i)
+                          }
+                        : undefined
+                    }
+                  >
+                    {parseMarkdownMini(item.title)}
+                  </a>
+                </li>
+              )
+            })}
           </ul>
           <div className="toc-thumb" aria-hidden="true" />
         </div>
@@ -79,20 +103,32 @@ function BackToTop({ withProgress }: { withProgress: boolean }) {
 // to. With `withProgress`, the thumb is the part of the page on screen (see getProgressThumb()).
 function useActiveSection(tocItems: { id: string }[], withProgress: boolean) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
+  const jumpToIndexRef = useRef<(index: number) => void>(() => {})
   const { urlPathname } = usePageContext()
   const ids = tocItems.map((item) => item.id)
   const idsKey = ids.join(' ')
   useEffect(() => {
     if (ids.length === 0) return undefined
     let frame: number | null = null
-    let jump: { id: string; scrollY: number } | null = null
+    let jump: { index: number; scrollY: number } | null = null
     // With progress: the thumb painted, gliding towards its target (see glide())
     let painted: Thumb | null = null
     let paintedAt = 0
+    const onScroll = () => {
+      frame ??= requestAnimationFrame(update)
+    }
     const onJump = () => {
       const id = decodeHash(window.location.hash)
-      jump = id !== '' ? { id, scrollY: window.scrollY } : null
+      const index = id !== '' ? ids.indexOf(id) : -1
+      jump = index !== -1 ? { index, scrollY: window.scrollY } : null
       onScroll()
+    }
+    jumpToIndexRef.current = (index: number) => {
+      jump = { index, scrollY: window.scrollY }
+      onScroll()
+    }
+    const onHeaderFocus = (ev: FocusEvent) => {
+      if (ev.target instanceof Element && ev.target.closest('.top-nav-sticky')) onScroll()
     }
     const updateProgress = ({
       rail,
@@ -132,7 +168,7 @@ function useActiveSection(tocItems: { id: string }[], withProgress: boolean) {
       if (!rail || !list || rail.getClientRects().length === 0) return
       // Just jumped to a section (e.g. a click on the rail): it's the active one until the reader scrolls away
       if (jump && Math.abs(window.scrollY - jump.scrollY) >= 8) jump = null
-      const jumpedTo = jump ? ids.indexOf(jump.id) : -1
+      const jumpedTo = jump ? jump.index : -1
       const page = measurePage(ids, rail, jumpedTo)
       const nextActive = findActiveSectionIndex(page, jumpedTo)
       setActiveIndex(nextActive)
@@ -146,13 +182,13 @@ function useActiveSection(tocItems: { id: string }[], withProgress: boolean) {
       }
       rail.toggleAttribute('data-scrolled', window.scrollY > 200)
     }
-    const onScroll = () => {
-      frame ??= requestAnimationFrame(update)
-    }
     onJump()
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onScroll, { passive: true })
     window.addEventListener('hashchange', onJump)
+    // Keyboard focus entering/leaving the sticky header can change `--nav-head-shown-height` without scrolling
+    document.addEventListener('focusin', onHeaderFocus)
+    document.addEventListener('focusout', onHeaderFocus)
     // Sections change length (images load, a choice is switched)
     const resizeObserver = new ResizeObserver(onScroll)
     const pageContent = document.querySelector('.page-content')
@@ -162,11 +198,13 @@ function useActiveSection(tocItems: { id: string }[], withProgress: boolean) {
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onScroll)
       window.removeEventListener('hashchange', onJump)
+      document.removeEventListener('focusin', onHeaderFocus)
+      document.removeEventListener('focusout', onHeaderFocus)
       if (frame !== null) cancelAnimationFrame(frame)
     }
     // Also re-measure upon navigation: two pages can have the same headings
   }, [idsKey, urlPathname, withProgress])
-  return activeIndex
+  return { activeIndex, jumpToIndex: (index: number) => jumpToIndexRef.current(index) }
 }
 
 type Page = ReturnType<typeof measurePage>

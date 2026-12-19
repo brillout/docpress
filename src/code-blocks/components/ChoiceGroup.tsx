@@ -1,7 +1,7 @@
 export { ChoiceGroup, ChoiceGroupContainer }
 
 import type { ChoiceGroup as TChoiceGroup, ChoiceGroupWithParent } from '../types.js'
-import React, { useId, useRef, useState } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
 import { usePageContext } from '../../utils/usePageContext.js'
 import { useCurrentSelection } from '../hooks/useCurrentSelection.js'
 import { useRestoreScroll } from '../hooks/useRestoreScroll.js'
@@ -80,6 +80,15 @@ function CustomSelect({ choiceGroup }: { choiceGroup: ChoiceGroupWithParent }) {
   const [isHovered, setIsHovered] = useState(false)
   const lastPointerType = useRef<React.PointerEvent['pointerType']>('mouse')
 
+  useEffect(() => {
+    if (!expanded) return undefined
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpanded(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [expanded])
+
   let [parentSelectedChoice] = useCurrentSelection(parentChoiceGroup?.name ?? '', parentChoiceGroup?.default ?? '')
   let isHidden = hidden
   const setPrevPosition = useRestoreScroll([selectedChoice])
@@ -115,9 +124,6 @@ function CustomSelect({ choiceGroup }: { choiceGroup: ChoiceGroupWithParent }) {
         setIsHovered(true)
       }}
       onMouseLeave={() => setExpanded(false)}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') setExpanded(false)
-      }}
       onTransitionEnd={() => {
         if (!expanded) setIsHovered(false)
       }}

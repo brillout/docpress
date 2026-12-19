@@ -9,7 +9,7 @@ function autoScrollNavInitial() {
   const nav = document.querySelector('#nav-left .navigation-content')
   const navLink = nav?.querySelector(`a[href="${window.location.pathname}"]`)
   const container = nav?.closest('#navigation-container')
-  // Detached pages have no left-nav link; landing pages have no #navigation-container
+  // Pages without a left-nav link or #navigation-container (e.g. landing page or hidden nav)
   if (!navLink || !container) return
   const linkRect = navLink.getBoundingClientRect()
   const containerRect = container.getBoundingClientRect()
@@ -28,7 +28,7 @@ function autoScrollNav(isClientNavigation = false) {
   const nav = document.querySelector('#nav-left .navigation-content')
   const navLink = nav?.querySelector(`a[href="${window.location.pathname}"]`)
   const container = nav?.closest('#navigation-container')
-  // Detached pages have no left-nav link; landing pages have no #navigation-container
+  // Pages without a left-nav link or #navigation-container (e.g. landing page or hidden nav)
   if (!navLink || !container) return
   const linkRect = navLink.getBoundingClientRect()
   const containerRect = container.getBoundingClientRect()

@@ -132,7 +132,7 @@ function initScrollDirection(): () => void {
     if (state.hideable <= 0 || state.isRevealed) return
     if (ev.key === 'Home') {
       state.naturalTopPending = true
-    } else if (ev.key === 'PageUp') {
+    } else if (ev.key === 'PageUp' || (ev.key === ' ' && ev.shiftKey)) {
       state.naturalTopPending = window.scrollY - window.innerHeight * 0.85 < state.hideable
     } else if (ev.key === 'ArrowUp') {
       state.naturalTopPending = window.scrollY - 40 < state.hideable

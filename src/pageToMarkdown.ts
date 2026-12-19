@@ -71,9 +71,11 @@ const skippedSelector = [
 function isSkipped(element: Element): boolean {
   if (skippedTags.has(element.tagName.toUpperCase())) return true
   if (element.matches(skippedSelector)) return true
-  // Not rendered, e.g. the choices not selected. Kept: collapsed content (e.g. `visibility: hidden`), and
-  // `display: contents` (it has no box of its own, but its children are rendered).
-  if (getComputedStyle(element).display === 'contents') return false
+  // Not rendered, e.g. the choices not selected. Kept: collapsed content (closed <details> or `visibility: hidden`),
+  // and `display: contents` (it has no box of its own, but its children are rendered).
+  const { display } = getComputedStyle(element)
+  if (display === 'contents') return false
+  if (element.parentElement?.closest('details:not([open])')) return display === 'none'
   return !element.checkVisibility()
 }
 

@@ -582,6 +582,16 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
       --nav-top-hide: var(--nav-hide-by, var(--nav-hideable));
     }
   }
+  @media (height < ${viewHeightHeaderStays}px) {
+    /* Let clicks pass through the exposed strip as header rows slide away (both partly and fully hidden) */
+    .top-nav-sticky {
+      pointer-events: none;
+    }
+    .top-nav-sticky > :is(.nav-head, .category-tabs),
+    html.menu-modal-show #menu-modal-wrapper {
+      pointer-events: auto;
+    }
+  }
   @media (${viewHeightTopBarStays}px <= height < ${viewHeightHeaderStays}px) {
     .has-category-tabs .doc-page:has(> .top-nav-sticky) {
       --nav-hideable: var(--nav-tabs-height, 0px);
@@ -595,7 +605,11 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
       transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
     }
     .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-sticky {
-      top: calc(var(--nav-head-sticky-offset) - var(--nav-hideable) + var(--nav-mid-reveal));
+      top: calc(var(--nav-head-sticky-offset) - max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
+      animation: dp-top-hide linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll(root);
+      animation-range: 0px var(--nav-hideable);
       transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
     }
     .has-category-tabs .doc-page:has(> .top-nav-sticky) .nav-left-height {
@@ -609,7 +623,7 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
       transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
     }
     .has-category-tabs .doc-page:has(> .top-nav-sticky) .toc-rail-sticky {
-      top: calc(var(--nav-head-sticky-offset) - var(--nav-hideable) + var(--nav-mid-reveal));
+      top: calc(var(--nav-head-sticky-offset) - max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
       max-height: calc(100vh - var(--nav-head-sticky-offset) + max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
       animation: dp-fade-top linear both, dp-fade-bottom linear both, dp-top-hide linear both;
       animation-duration: 1ms;
@@ -637,15 +651,11 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
       --nav-mid-reveal: var(--nav-hideable);
       transition: none;
     }
-    html:is(.nav-hidden, :has(.nav-head-category:focus-visible)):not(:has(.category-tabs a:focus-visible)) {
+    html:not(.nav-at-top):is(.nav-hidden, :has(.nav-head-category:focus-visible)):not(:has(.category-tabs a:focus-visible)) {
       .has-category-tabs {
         --nav-tabs-shown-height: 0px;
       }
       .top-nav-sticky {
-        pointer-events: none;
-        & > * {
-          pointer-events: auto;
-        }
         .category-tabs-content {
           opacity: 0;
         }
@@ -654,6 +664,10 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
           visibility: visible;
         }
       }
+    }
+    html.nav-at-top .top-nav-sticky .nav-head-category:focus-visible {
+      opacity: 1;
+      visibility: visible;
     }
   }
   @media (height < ${viewHeightTopBarStays}px) {
@@ -672,7 +686,11 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
       transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
     }
     .top-nav-sticky ~ * .nav-left-sticky {
-      top: var(--nav-mid-reveal);
+      top: calc(var(--nav-head-sticky-offset) - max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
+      animation: dp-top-hide linear both;
+      animation-duration: 1ms;
+      animation-timeline: scroll(root);
+      animation-range: 0px var(--nav-hideable);
       transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
     }
     .top-nav-sticky ~ * .nav-left-height {
@@ -686,7 +704,7 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
       transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
     }
     .top-nav-sticky ~ * .toc-rail-sticky {
-      top: var(--nav-mid-reveal);
+      top: calc(var(--nav-head-sticky-offset) - max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
       max-height: calc(100vh - var(--nav-head-sticky-offset) + max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
       animation: dp-fade-top linear both, dp-fade-bottom linear both, dp-top-hide linear both;
       animation-duration: 1ms;
@@ -721,11 +739,8 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
       --nav-mid-reveal: var(--nav-hideable);
       transition: none;
     }
-    html.nav-hidden:not(.menu-modal-show) .top-nav-sticky:not(:has(:focus-visible)) {
-      pointer-events: none;
-      & ~ * {
-        --nav-head-shown-height: 0px;
-      }
+    html.nav-hidden:not(.menu-modal-show) .top-nav-sticky:not(:has(:focus-visible)) ~ * {
+      --nav-head-shown-height: 0px;
     }
   }
 }`

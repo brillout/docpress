@@ -176,11 +176,9 @@ html:not(.menu-modal-show) #menu-modal-wrapper {
   html.menu-modal-show #menu-modal-wrapper {
     transition: opacity var(--dp-duration-reveal) var(--dp-ease-out);
   }
-  ${/* Disable scrolling of main view */ ''}
+  ${/* Disable scrolling of main view (scrollbar-gutter is toggled in toggleMenuModal.ts only when a classic scrollbar is present) */ ''}
   html.menu-modal-show {
     overflow: hidden;
-    ${/* The page doesn't shift sideways when its (classic) scrollbar goes away */ ''}
-    scrollbar-gutter: stable;
   }
 }
 

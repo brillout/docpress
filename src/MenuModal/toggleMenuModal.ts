@@ -28,12 +28,14 @@ async function open(menuNavigationId?: number) {
     }
     return
   }
+  const hasScrollbar = window.innerWidth > document.documentElement.clientWidth
   const { classList } = document.documentElement
   if (classList.contains('menu-modal-display-only-one')) {
     classList.remove('menu-modal-display-only-one')
   } else if (!classList.contains(menuModalShowClass)) {
     enableDisplayOnlyOne()
   }
+  if (isMobileNav() && hasScrollbar) document.documentElement.style.scrollbarGutter = 'stable'
   classList.add(menuModalShowClass)
   updateAriaExpanded()
   if (isMobileNav()) openDialog()
@@ -93,11 +95,21 @@ function closeMenuModalAndFocusToggle() {
 function focusFirstLink(menuId: number) {
   requestAnimationFrame(() => {
     if (!document.documentElement.classList.contains(menuModalShowClass) || getCurrentMenuId() !== menuId) return
-    const link = document.querySelector<HTMLElement>(`#menu-navigation-${menuId} a[href]`)
-    // A menu panel can contain no links (e.g. while empty or unmounted)
-    if (!link) return
-    if (link.checkVisibility({ visibilityProperty: true })) link.focus()
-    else focusFirstLink(menuId)
+    const panel = document.getElementById(`menu-navigation-${menuId}`)
+    // A menu panel can be unmounted before the frame fires
+    if (!panel) return
+    if (!panel.checkVisibility({ visibilityProperty: true })) {
+      focusFirstLink(menuId)
+      return
+    }
+    const target =
+      Array.from(panel.querySelectorAll<HTMLElement>('a[href]')).find((el) =>
+        el.checkVisibility({ visibilityProperty: true }),
+      ) ??
+      Array.from(panel.querySelectorAll<HTMLElement>('button')).find((el) =>
+        el.checkVisibility({ visibilityProperty: true }),
+      )
+    target?.focus()
   })
 }
 
@@ -105,6 +117,9 @@ function focusFirstLink(menuId: number) {
 function openDialog() {
   const wrapper = document.getElementById('menu-modal-wrapper')
   assert(wrapper)
+  // On non-sticky headers (e.g. landing page scrolled down), align the dialog with the viewport top
+  const headerTop = wrapper.parentElement?.getBoundingClientRect().top ?? 0
+  wrapper.style.top = headerTop < 0 ? `${-headerTop}px` : ''
   wrapper.setAttribute('role', 'dialog')
   wrapper.setAttribute('aria-modal', 'true')
   wrapper.setAttribute('aria-label', 'Menu')
@@ -113,11 +128,13 @@ function openDialog() {
   assert(closeButton)
   // Apply the styles (the menu is now visible) before focusing
   getComputedStyle(closeButton).visibility
-  closeButton.focus()
+  closeButton.focus({ preventScroll: true })
 }
 function closeDialog() {
   const wrapper = document.getElementById('menu-modal-wrapper')
   assert(wrapper)
+  wrapper.style.top = ''
+  document.documentElement.style.scrollbarGutter = ''
   wrapper.removeAttribute('role')
   wrapper.removeAttribute('aria-modal')
   wrapper.removeAttribute('aria-label')
@@ -262,7 +279,7 @@ function setMenuAnchor(menuId: number) {
   const toggle = document.querySelector(`.menu-toggle-${menuId}`)
   const wrapper = document.getElementById('menu-modal-wrapper')
   const container = wrapper?.offsetParent
-  // Mobile viewports use position: fixed (offsetParent is null) and need no horizontal anchor
+  // Absent if the toggle or wrapper is hidden/unmounted (e.g. mobile dialog without desktop anchor)
   if (!toggle || !wrapper || !container) return
   const toggleRect = toggle.getBoundingClientRect()
   const anchor = toggleRect.left + toggleRect.width / 2 - container.getBoundingClientRect().left

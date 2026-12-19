@@ -140,6 +140,12 @@ pre:not(:has(.code-block-header)) .copy-button {
   font: inherit;
   top: calc(16px + (var(--code-font-scale) * 1lh - 26px) / 2);
 }
+/* Touch devices keep the copy button always opaque: reserve right padding on headerless blocks so wrapped text stays readable */
+@media not ((hover: hover) and (pointer: fine)) {
+  pre:has(.copy-button):not(:has(.code-block-header)) code {
+    padding-right: 40px;
+  }
+}
 /* Phones: the header doesn't dominate the (smaller) code */
 @container container-viewport (max-width: 550px) {
   .code-block-header {

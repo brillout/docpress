@@ -137,7 +137,15 @@ function initDocsearchFocusReturn(): () => void {
     if (isOpen && !isOpenNow) {
       const { activeElement } = document
       const isFocusLost = !activeElement || activeElement === document.body
-      if (isFocusLost && focusedBefore?.isConnected) focusedBefore.focus({ preventScroll: true })
+      if (isFocusLost && focusedBefore) {
+        const target =
+          focusedBefore.isConnected && focusedBefore.checkVisibility({ visibilityProperty: true })
+            ? focusedBefore
+            : focusedBefore.closest('#menu-modal-wrapper')
+              ? document.querySelector<HTMLElement>('.nav-head-menu-toggle, .menu-toggle')
+              : null
+        if (target?.checkVisibility({ visibilityProperty: true })) target.focus({ preventScroll: true })
+      }
     }
     isOpen = isOpenNow
   })

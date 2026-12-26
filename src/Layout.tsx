@@ -31,7 +31,7 @@ import {
 import { ExternalLinks } from './ExternalLinks.js'
 import {
   closeMenuModalOnMouseLeaveToggle,
-  ignoreHoverBriefly,
+  ignoreHoverOnTouchStart,
   openMenuModalOnMouseEnter,
   toggleMenuModal,
 } from './MenuModal/toggleMenuModal.js'
@@ -242,6 +242,7 @@ ${
   #nav-left {
     visibility: hidden;
   }
+  ${getStyleMenuToggleShown()}
 }`
 }
 `}</Style>
@@ -396,7 +397,8 @@ function NavHeadControls({
       {/* On desktop, it's in <ExternalLinks> */}
       {darkMode && <ThemeToggle className="icon-button nav-head-theme-toggle" />}
       {hasDocsUrl && <DocsLink href={docsUrl} />}
-      {/* On desktop, the landing page's "Docs" link opens the same menu on hover */}
+      {/* On desktop, the "Docs" link (landing page) or the category tabs (doc pages, beside the left navigation, see
+          getStyleLayout()) replace the "Docs" menu */}
       <MenuToggleMain className={cls(['nav-head-menu-toggle', hasDocsUrl && 'show-only-on-mobile'])} />
     </>
   )
@@ -851,6 +853,10 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
     .nav-head {
       box-shadow: ${barShadowSides};
     }
+    /* The left navigation lists the category's pages (where it's hidden, see getStyleMenuToggleShown()) */
+    .nav-head-menu-toggle {
+      display: none;
+    }
   }
   .nav-head-content-search-centered {
     display: grid;
@@ -914,6 +920,7 @@ ${
 }
 function getStyleNavLeftHidden() {
   return css`
+${getStyleMenuToggleShown()}
 .page-wrapper {
   flex-grow: 1;
 }
@@ -921,6 +928,13 @@ function getStyleNavLeftHidden() {
   margin: auto;
 }
 `
+}
+function getStyleMenuToggleShown() {
+  return css`
+/* The "Docs" menu, also beside the category tabs */
+.has-category-tabs .nav-head-menu-toggle {
+  display: flex;
+}`
 }
 
 function NavHeadLogo() {
@@ -977,22 +991,13 @@ function isProjectNameShort(name: string) {
   return name.length <= 4
 }
 
-// "Docs" on the landing page: hover opens the "Docs" menu, a click goes to the docs' first page, see NavHead()
+// "Docs", linking to the docs' first page (instead of opening the Docs menu), see NavHead()
 function DocsLink({ href }: { href: string }) {
   return (
-    <a
-      href={href}
-      className="colorize-on-hover menu-toggle menu-toggle-0 nav-head-docs-link"
-      aria-expanded={false}
-      aria-controls="menu-modal-wrapper"
-      {...getMenuHoverHandlers(0)}
-      // The docs page's toggle takes its place, under the pointer: it doesn't open the menu
-      onClick={ignoreHoverBriefly}
-    >
+    <a href={href} className="colorize-on-hover nav-head-docs-link">
       <span className="text-docs">
         <DocsIcon /> Docs
       </span>
-      <CaretIcon />
     </a>
   )
 }
@@ -1028,21 +1033,29 @@ function MenuToggle({ menuId, ...props }: PropsDiv & { menuId: number }) {
         ev.preventDefault()
         toggleMenuModal(menuId)
       }}
-      {...getMenuHoverHandlers(menuId)}
+      onMouseEnter={() => {
+        openMenuModalOnMouseEnter(menuId)
+      }}
+      onMouseLeave={() => {
+        closeMenuModalOnMouseLeaveToggle(menuId)
+      }}
+      onTouchStart={ignoreHoverOnTouchStart}
     >
       {props.children}
-      <CaretIcon />
+      <CaretIcon
+        style={{
+          width: 11,
+          marginLeft: 'calc(var(--icon-text-padding) - 1px)',
+          flexShrink: 0,
+          color: 'var(--dp-color-subtle)',
+          position: 'relative',
+          top: 1,
+        }}
+      />
     </div>
   )
 }
-function getMenuHoverHandlers(menuId: number) {
-  return {
-    onMouseEnter: () => openMenuModalOnMouseEnter(menuId),
-    onMouseLeave: () => closeMenuModalOnMouseLeaveToggle(menuId),
-    onTouchStart: ignoreHoverBriefly,
-  }
-}
-function CaretIcon() {
+function CaretIcon({ style }: { style: React.CSSProperties }) {
   return (
     // - Inspired by stripe.com
     // - Alternative caret SVGs: https://gist.github.com/brillout/dbf05e1fb79a34169cc2d0d5eaf58c01
@@ -1054,12 +1067,7 @@ function CaretIcon() {
       viewBox="0 0 9.24 5.858"
       style={{
         overflow: 'visible',
-        width: 11,
-        marginLeft: 'calc(var(--icon-text-padding) - 1px)',
-        flexShrink: 0,
-        color: 'var(--dp-color-subtle)',
-        position: 'relative',
-        top: 1,
+        ...style,
       }}
       className="caret-icon"
     >

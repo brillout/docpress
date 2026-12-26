@@ -49,8 +49,8 @@ type Config = {
   tocProgress?: boolean
 
   /**
-   * The docs' entry page: where a click on the landing page's "Docs" goes (a site with more than one category; otherwise
-   * it opens the menu, as hovering it does). For example a docs home, a page listing the categories with `<DocsOverview />`.
+   * The docs' entry page: where the landing page's "Docs" link goes (a site with more than one category; otherwise
+   * "Docs" opens the menu). For example a docs home, a page listing the categories with `<DocsOverview />`.
    *
    * @default The first category's first page
    */

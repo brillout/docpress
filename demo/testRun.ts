@@ -403,18 +403,35 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     await openWithKeyboard(closeButton)
   })
 
-  test(`${featuresURL} - "Docs" menu wherever the left navigation is hidden`, async () => {
-    const isMenuToggleShown = async (url: string, viewport: Viewport) => {
-      await open(url, viewport)
-      return await page.isVisible('.menu-toggle-0')
+  test('hovering "Docs" opens the menu, on every page', async () => {
+    const panel = '#menu-navigation-0'
+    // The landing page, beside the left navigation, `hideMenuLeft`, a detached page
+    for (const url of ['/', featuresURL, '/tiny', orphanURL]) {
+      await open(url, 'desktop')
+      await page.mouse.move(0, 400)
+      expect(await page.isVisible(panel)).toBe(false)
+      await page.hover('.menu-toggle-0:visible')
+      await page.waitForSelector(panel, { state: 'visible' })
+      await page.mouse.move(0, 400)
+      await page.waitForSelector(panel, { state: 'hidden' })
     }
-    expect(await isMenuToggleShown(featuresURL, 'desktopNarrow')).toBe(true)
-    // Beside the left navigation, the category tabs replace it
-    expect(await isMenuToggleShown(featuresURL, 'desktop')).toBe(false)
-    // `hideMenuLeft`
-    expect(await isMenuToggleShown('/tiny', 'desktop')).toBe(true)
-    // Detached pages
-    expect(await isMenuToggleShown(orphanURL, 'desktop')).toBe(true)
+    // Below the top bar, also while the category tabs are hidden
+    await openAtScroll(featuresURL, 'laptop', 1200)
+    await autoRetry(async () => expect(await isNavHidden()).toBe(true), { timeout: 5 * 1000 })
+    await page.hover('.menu-toggle-0:visible')
+    await page.waitForSelector(panel, { state: 'visible' })
+    const panelGap = await page.evaluate(() => {
+      const [bar, menu] = ['.nav-head', '#menu-modal-wrapper'].map((s) =>
+        document.querySelector(s)?.getBoundingClientRect(),
+      )
+      return bar && menu && menu.top - bar.bottom
+    })
+    expect(panelGap).toBe(8)
+    // On the landing page, a click goes to the docs, and the menu doesn't stay open there
+    await open('/', 'desktop')
+    await page.click('.nav-head-docs-link')
+    await page.waitForSelector('.category-tabs', { state: 'visible' })
+    await page.waitForSelector(panel, { state: 'hidden' })
   })
 
   test(`${featuresURL} - "Skip to content" focused on a scrolled page`, async () => {
@@ -740,7 +757,7 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     await expectHeaderRows(headerShown)
     expect(await page.evaluate(() => window.scrollY)).toBe(1500)
     const isLastControlFocused = await page.evaluate(() => {
-      const controls = Array.from(document.querySelectorAll<HTMLElement>('.nav-head :is(a[href], button)'))
+      const controls = Array.from(document.querySelectorAll<HTMLElement>('.nav-head-content :is(a[href], button)'))
       const lastControl = controls.at(-1)
       if (!lastControl) return false
       lastControl.focus({ preventScroll: true })

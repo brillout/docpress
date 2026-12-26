@@ -3,7 +3,7 @@ export { closeMenuModal }
 export { closeMenuModalAndFocusToggle }
 export { initMenuModalCloseListeners }
 // Hover handling
-export { ignoreHoverOnTouchStart }
+export { ignoreHoverBriefly }
 export { openMenuModalOnMouseEnter }
 export { keepMenuModalOpenOnMouseOver }
 export { closeMenuModalOnMouseLeave }
@@ -84,7 +84,7 @@ function closeMenuModal() {
 }
 // Keyboard (Escape, close button): the focused element is being hidden, focus the menu's toggle instead
 function closeMenuModalAndFocusToggle() {
-  const toggle = document.querySelector<HTMLElement>(`.menu-toggle-${getCurrentMenuId()}`)
+  const toggle = getToggle(getCurrentMenuId())
   const wrapper = document.getElementById('menu-modal-wrapper')
   assert(wrapper)
   const hasFocus = wrapper.contains(document.activeElement)
@@ -267,10 +267,10 @@ function keepMenuModalOpenOnMouseOver() {
   void open()
 }
 
-let isTouchStart: ReturnType<typeof setTimeout> | undefined
-function ignoreHoverOnTouchStart() {
-  isTouchStart = setTimeout(() => {
-    isTouchStart = undefined
+let isHoverIgnored: ReturnType<typeof setTimeout> | undefined
+function ignoreHoverBriefly() {
+  isHoverIgnored = setTimeout(() => {
+    isHoverIgnored = undefined
   }, 1000)
 }
 function openMenuModalOnMouseEnter(menuId: number) {
@@ -278,16 +278,21 @@ function openMenuModalOnMouseEnter(menuId: number) {
   void open(menuId)
 }
 function ignoreHover() {
-  return isTouchStart || isMobileNav()
+  return isHoverIgnored || isMobileNav()
 }
 function isMobileNav() {
   // The same query as the CSS (@media, which counts the scrollbar and fractional widths): they never disagree
   return window.matchMedia(`(width <= ${viewTablet}px)`).matches
 }
 
+// The landing page has two for the "Docs" menu: the "Docs" link (desktop) and the "Menu" toggle (mobile)
+function getToggle(menuId: number | null) {
+  return Array.from(document.querySelectorAll<HTMLElement>(`.menu-toggle-${menuId}`)).find((el) => el.checkVisibility())
+}
+
 // Desktop: the menu's panel is centered on its toggle (MenuModal.tsx)
 function setMenuAnchor(menuId: number) {
-  const toggle = document.querySelector(`.menu-toggle-${menuId}`)
+  const toggle = getToggle(menuId)
   const wrapper = document.getElementById('menu-modal-wrapper')
   const container = wrapper?.offsetParent
   // Absent if the toggle or wrapper is hidden/unmounted (e.g. mobile dialog without desktop anchor)

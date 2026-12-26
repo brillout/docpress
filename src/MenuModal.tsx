@@ -61,7 +61,7 @@ function getStyle() {
 .menu-edit-link {
   margin: 8px 0 20px;
 }
-${/* Absolute inside the sticky header, so that the dropdown tracks the nav on scroll. The maximum z-index: DocSearch's modal has 200. */ ''}
+${/* Absolute inside the top bar, so that the dropdown tracks it on scroll. The maximum z-index: DocSearch's modal has 200. */ ''}
 #menu-modal-wrapper {
   position: absolute;
   z-index: 199;

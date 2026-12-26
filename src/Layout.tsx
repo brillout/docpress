@@ -31,7 +31,7 @@ import {
 import { ExternalLinks } from './ExternalLinks.js'
 import {
   closeMenuModalOnMouseLeaveToggle,
-  ignoreHoverOnTouchStart,
+  ignoreHoverBriefly,
   openMenuModalOnMouseEnter,
   toggleMenuModal,
 } from './MenuModal/toggleMenuModal.js'
@@ -104,8 +104,6 @@ function LayoutHeader({
     >
       <NavHead hasSeveralCategories={hasSeveralCategories} hasCategoryInBar={isCategoryTabsShown && isTopNavSticky} />
       {isCategoryTabsShown && <CategoryTabs />}
-      {/* <MenuModal> is inside here because `container-type` on the page wrapper traps `position: fixed` — https://github.com/brillout/docpress/pull/177 */}
-      <MenuModal />
     </header>
   )
 }
@@ -244,7 +242,6 @@ ${
   #nav-left {
     visibility: hidden;
   }
-  ${getStyleMenuToggleShown()}
 }`
 }
 `}</Style>
@@ -399,8 +396,7 @@ function NavHeadControls({
       {/* On desktop, it's in <ExternalLinks> */}
       {darkMode && <ThemeToggle className="icon-button nav-head-theme-toggle" />}
       {hasDocsUrl && <DocsLink href={docsUrl} />}
-      {/* On desktop, the "Docs" link (landing page) or the category tabs (doc pages, beside the left navigation, see
-          getStyleLayout()) replace the "Docs" menu */}
+      {/* On desktop, the landing page's "Docs" link opens the same menu on hover */}
       <MenuToggleMain className={cls(['nav-head-menu-toggle', hasDocsUrl && 'show-only-on-mobile'])} />
     </>
   )
@@ -491,6 +487,8 @@ function NavHead({
           <NavHeadSecondary topNavigation={topNavigation} hasNavMaxWidth={hasNavMaxWidth} />
         </div>
       </div>
+      {/* <MenuModal> is inside here because `container-type` on the page wrapper traps `position: fixed` — https://github.com/brillout/docpress/pull/177 */}
+      <MenuModal />
     </nav>
   )
 }
@@ -853,10 +851,6 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
     .nav-head {
       box-shadow: ${barShadowSides};
     }
-    /* The left navigation lists the category's pages (where it's hidden, see getStyleMenuToggleShown()) */
-    .nav-head-menu-toggle {
-      display: none;
-    }
   }
   .nav-head-content-search-centered {
     display: grid;
@@ -920,7 +914,6 @@ ${
 }
 function getStyleNavLeftHidden() {
   return css`
-${getStyleMenuToggleShown()}
 .page-wrapper {
   flex-grow: 1;
 }
@@ -928,13 +921,6 @@ ${getStyleMenuToggleShown()}
   margin: auto;
 }
 `
-}
-function getStyleMenuToggleShown() {
-  return css`
-/* The "Docs" menu, also beside the category tabs */
-.has-category-tabs .nav-head-menu-toggle {
-  display: flex;
-}`
 }
 
 function NavHeadLogo() {
@@ -991,13 +977,22 @@ function isProjectNameShort(name: string) {
   return name.length <= 4
 }
 
-// "Docs", linking to the docs' first page (instead of opening the Docs menu), see NavHead()
+// "Docs" on the landing page: hover opens the "Docs" menu, a click goes to the docs' first page, see NavHead()
 function DocsLink({ href }: { href: string }) {
   return (
-    <a href={href} className="colorize-on-hover nav-head-docs-link">
+    <a
+      href={href}
+      className="colorize-on-hover menu-toggle menu-toggle-0 nav-head-docs-link"
+      aria-expanded={false}
+      aria-controls="menu-modal-wrapper"
+      {...getMenuHoverHandlers(0)}
+      // The docs page's toggle takes its place, under the pointer: it doesn't open the menu
+      onClick={ignoreHoverBriefly}
+    >
       <span className="text-docs">
         <DocsIcon /> Docs
       </span>
+      <CaretIcon />
     </a>
   )
 }
@@ -1033,29 +1028,21 @@ function MenuToggle({ menuId, ...props }: PropsDiv & { menuId: number }) {
         ev.preventDefault()
         toggleMenuModal(menuId)
       }}
-      onMouseEnter={() => {
-        openMenuModalOnMouseEnter(menuId)
-      }}
-      onMouseLeave={() => {
-        closeMenuModalOnMouseLeaveToggle(menuId)
-      }}
-      onTouchStart={ignoreHoverOnTouchStart}
+      {...getMenuHoverHandlers(menuId)}
     >
       {props.children}
-      <CaretIcon
-        style={{
-          width: 11,
-          marginLeft: 'calc(var(--icon-text-padding) - 1px)',
-          flexShrink: 0,
-          color: 'var(--dp-color-subtle)',
-          position: 'relative',
-          top: 1,
-        }}
-      />
+      <CaretIcon />
     </div>
   )
 }
-function CaretIcon({ style }: { style: React.CSSProperties }) {
+function getMenuHoverHandlers(menuId: number) {
+  return {
+    onMouseEnter: () => openMenuModalOnMouseEnter(menuId),
+    onMouseLeave: () => closeMenuModalOnMouseLeaveToggle(menuId),
+    onTouchStart: ignoreHoverBriefly,
+  }
+}
+function CaretIcon() {
   return (
     // - Inspired by stripe.com
     // - Alternative caret SVGs: https://gist.github.com/brillout/dbf05e1fb79a34169cc2d0d5eaf58c01
@@ -1067,7 +1054,12 @@ function CaretIcon({ style }: { style: React.CSSProperties }) {
       viewBox="0 0 9.24 5.858"
       style={{
         overflow: 'visible',
-        ...style,
+        width: 11,
+        marginLeft: 'calc(var(--icon-text-padding) - 1px)',
+        flexShrink: 0,
+        color: 'var(--dp-color-subtle)',
+        position: 'relative',
+        top: 1,
       }}
       className="caret-icon"
     >

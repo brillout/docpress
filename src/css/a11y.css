@@ -6,7 +6,7 @@
   outline-offset: 2px;
 }
 /* Full-height cells of the top bar and of the category tabs (their row scrolls sideways: it clips): ring inside */
-.nav-head a:focus-visible:not(.icon-button, .version-badge),
+.nav-head-content a:focus-visible:not(.icon-button, .version-badge),
 .menu-toggle:focus-visible,
 .category-tab:focus-visible {
   outline-offset: -3px;

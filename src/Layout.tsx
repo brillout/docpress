@@ -100,7 +100,7 @@ function LayoutHeader({
   return (
     <header
       className={isTopNavSticky ? 'top-nav-sticky' : undefined}
-      style={{ position: isTopNavSticky ? 'sticky' : 'relative', top: 0, zIndex: 100 }}
+      style={{ position: isTopNavSticky ? 'sticky' : 'relative', zIndex: 100 }}
     >
       <NavHead hasSeveralCategories={hasSeveralCategories} hasCategoryInBar={isCategoryTabsShown && isTopNavSticky} />
       {isCategoryTabsShown && <CategoryTabs />}
@@ -461,7 +461,6 @@ function NavHead({
       className={cls(['nav-head link-hover-animation', hasNavMaxWidth && 'has-max-width'])}
       style={{
         backgroundColor: 'var(--dp-color-bg)',
-        position: 'relative',
       }}
     >
       <div
@@ -500,7 +499,11 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
 
   // The top bar
   style += css`
+.top-nav-sticky {
+  top: 0;
+}
 .nav-head {
+  position: relative;
   box-shadow: ${barShadow};
 }
 .nav-head-content {
@@ -546,38 +549,40 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
 
   // A viewport without room for the sticky top nav:
   // - At the top of the page (0..--nav-hideable), the hideable header row(s) and both sidebars scroll away 1:1 with
-  //   the page (GPU-composited scroll-driven transform on the header, native sticky flow on the sides, synced height).
+  //   the page: they're sticky with a constant `top` that is --nav-hideable higher, so the browser moves them together
+  //   with the page. (A `top` that depends on the scroll position is applied after the page has already moved.)
   // - Once out of view mid-page, scrolling up/down plays through a 220ms reveal/hide via --nav-mid-reveal
   //   (initScrollDirection.ts).
-  const sideTargets = '.nav-left-sticky, .nav-left-height, .toc-rail-sticky'
+  const sideTargets =
+    '.nav-left-sticky, .nav-left-height, .toc-rail-sticky, #navigation-container::after, .toc-rail-sticky::after'
   // Shared side-column sticky rules nested inside each height media query's scope (700..899px and <700px)
   const sideStickyRules = css`
-    .nav-left-sticky {
-      top: calc(var(--nav-head-sticky-offset) - max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
+    ${sideTargets} {
+      --nav-grown: max(0px, var(--nav-top-hide) - var(--nav-mid-reveal));
       animation: dp-top-hide linear both;
       animation-duration: 1ms;
       animation-timeline: scroll(root);
       animation-range: 0px var(--nav-hideable);
       transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+    }
+    .nav-left-sticky, .toc-rail-sticky {
+      top: calc(var(--nav-head-sticky-offset) - var(--nav-hideable) + var(--nav-mid-reveal));
     }
     .nav-left-height {
-      height: calc(
-        100vh - var(--nav-head-sticky-offset) + max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)) - var(--block-margin)
-      );
-      animation: dp-top-hide linear both;
-      animation-duration: 1ms;
-      animation-timeline: scroll(root);
-      animation-range: 0px var(--nav-hideable);
-      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+      height: calc(100vh - var(--nav-head-sticky-offset) + var(--nav-grown) - var(--block-margin));
     }
     .toc-rail-sticky {
-      top: calc(var(--nav-head-sticky-offset) - max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
-      max-height: calc(100vh - var(--nav-head-sticky-offset) + max(0px, var(--nav-top-hide) - var(--nav-mid-reveal)));
+      max-height: calc(100vh - var(--nav-head-sticky-offset) + var(--nav-grown));
       animation: dp-fade-top linear both, dp-fade-bottom linear both, dp-top-hide linear both;
       animation-duration: 1ms;
       animation-timeline: scroll(self), scroll(self), scroll(root);
       animation-range: 0 20px, calc(100% - 20px) 100%, 0px var(--nav-hideable);
-      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
+    }
+    /* A list's content grows as much as its box, otherwise the browser changes the scroll position of a list scrolled to its end */
+    #navigation-container::after, .toc-rail-sticky::after {
+      content: '';
+      display: block;
+      height: var(--nav-grown);
     }
   `
 
@@ -590,39 +595,24 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
   height: calc(100vh - var(--nav-head-sticky-offset) - var(--block-margin));
 }
 @supports (animation-timeline: scroll()) {
-  @keyframes dp-top-hide-transform {
-    to {
-      transform: translateY(calc(-1 * var(--nav-hide-by, var(--nav-hideable))));
-    }
-  }
   @keyframes dp-top-hide {
     to {
-      --nav-top-hide: var(--nav-hide-by, var(--nav-hideable));
-    }
-  }
-  @media (height < ${viewHeightHeaderStays}px) {
-    /* Let clicks pass through the exposed strip as header rows slide away (both partly and fully hidden) */
-    .top-nav-sticky {
-      pointer-events: none;
-    }
-    .top-nav-sticky > :is(.nav-head, .category-tabs),
-    html.menu-modal-show #menu-modal-wrapper {
-      pointer-events: auto;
+      --nav-top-hide: var(--nav-hideable);
     }
   }
   @media (${viewHeightTopBarStays}px <= height < ${viewHeightHeaderStays}px) {
     .has-category-tabs .doc-page:has(> .top-nav-sticky) {
       --nav-hideable: var(--nav-tabs-height, 0px);
-      .category-tabs {
-        top: min(var(--nav-top-hide), var(--nav-mid-reveal));
-        animation: dp-top-hide-transform linear both, dp-top-hide linear both;
-        animation-duration: 1ms;
-        animation-timeline: scroll(root), scroll(root);
-        animation-range: 0px var(--nav-hideable), 0px var(--nav-hideable);
+      .top-nav-sticky {
+        top: calc(var(--nav-mid-reveal) - var(--nav-hideable));
         transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
       }
+      .nav-head {
+        position: sticky;
+        top: 0;
+      }
       ${sideStickyRules}
-      .category-tabs,
+      .top-nav-sticky,
       ${sideTargets} {
         html.nav-revealed:not(:has(.nav-head-category:focus-visible)) & {
           --nav-mid-reveal: var(--nav-hideable);
@@ -660,13 +650,9 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
     .doc-page:has(> .top-nav-sticky) {
       --nav-hideable: var(--nav-head-sticky-offset);
     }
-    .top-nav-sticky > :is(.nav-head, .category-tabs) {
+    .top-nav-sticky {
       --nav-hide-by: calc(var(--nav-hideable) + var(--block-margin));
-      top: min(var(--nav-top-hide), var(--nav-mid-reveal));
-      animation: dp-top-hide-transform linear both, dp-top-hide linear both;
-      animation-duration: 1ms;
-      animation-timeline: scroll(root), scroll(root);
-      animation-range: 0px var(--nav-hide-by), 0px var(--nav-hide-by);
+      top: calc(var(--nav-mid-reveal) - var(--nav-hide-by));
       transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
       html.nav-revealed & {
         --nav-mid-reveal: var(--nav-hide-by);

@@ -552,6 +552,27 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     expect(await getSideTops()).toBe('0; 0')
   })
 
+  test(`${featuresURL} - scrolling the page at the top changes neither the sticky offsets nor the left navigation's scroll position`, async () => {
+    await open(featuresURL, 'short')
+    await page.addStyleTag({ content: '#navigation-container .navigation-content { padding-bottom: 2000px; }' })
+    await page.evaluate(() => document.querySelector('#navigation-container')?.scrollTo(0, 1e6))
+    const getState = () =>
+      page.evaluate(() => {
+        const list = document.querySelector('#navigation-container')
+        const tops = ['.top-nav-sticky', '.nav-left-sticky', '.toc-rail-sticky'].map((selector) => {
+          const el = document.querySelector(selector)
+          return el && getComputedStyle(el).top
+        })
+        return `sticky at ${tops.join(', ')}; list at ${list?.scrollTop}`
+      })
+    const atTop = await getState()
+    expect(atTop).toMatch(/list at [1-9]/)
+    await scrollTo(50)
+    expect(await getState()).toBe(atTop)
+    await scrollTo(1200)
+    expect(await getState()).toBe(atTop)
+  })
+
   test(`${featuresURL} - the top bar names the category while the category tabs are hidden, and nothing else in it moves`, async () => {
     await open(featuresURL, 'laptop')
     const getBarRects = () => getElementRects(['.nav-head-logo', '.search-link', '.nav-head-secondary'])
@@ -842,6 +863,8 @@ async function openWithKeyboard(focused: string) {
 }
 async function scrollTo(y: number) {
   await page.evaluate((y) => window.scrollTo(0, y), y)
+  // The scroll event, otherwise two scrolls in a row can count as one
+  await waitTwoFrames()
 }
 async function isNavHidden() {
   return await page.evaluate(() => document.documentElement.classList.contains('nav-hidden'))

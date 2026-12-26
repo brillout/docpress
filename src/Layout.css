@@ -11,9 +11,9 @@
 }
 /* Non-inheriting so scroll-driven / transitioned values only affect the chrome elements that read them, never <main> */
 @property --nav-top-hide {
-  syntax: '<length>';
+  syntax: '<number>';
   inherits: false;
-  initial-value: 0px;
+  initial-value: 0;
 }
 @property --nav-mid-reveal {
   syntax: '<length>';

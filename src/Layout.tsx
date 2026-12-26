@@ -557,7 +557,7 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
   // Shared side-column sticky rules nested inside each height media query's scope (700..899px and <700px)
   const sideStickyRules = css`
     ${sideTargets} {
-      --nav-grown: min(var(--nav-top-hide), var(--nav-hideable) - var(--nav-mid-reveal));
+      --nav-grown: min(var(--nav-top-hide) * var(--nav-hideable), var(--nav-hideable) - var(--nav-mid-reveal));
       animation: dp-top-hide linear both;
       animation-duration: 1ms;
       animation-timeline: scroll(root);
@@ -596,7 +596,7 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
 @supports (animation-timeline: scroll()) {
   @keyframes dp-top-hide {
     to {
-      --nav-top-hide: var(--nav-hideable);
+      --nav-top-hide: 1;
     }
   }
   @media (${viewHeightTopBarStays}px <= height < ${viewHeightHeaderStays}px) {

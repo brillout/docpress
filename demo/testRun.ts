@@ -554,8 +554,12 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
 
   test(`${featuresURL} - scrolling the page at the top changes neither the sticky offsets nor the left navigation's scroll position`, async () => {
     await open(featuresURL, 'short')
-    await page.addStyleTag({ content: '#navigation-container .navigation-content { padding-bottom: 2000px; }' })
-    await page.evaluate(() => document.querySelector('#navigation-container')?.scrollTo(0, 1e6))
+    await page.addStyleTag({
+      content:
+        ':root { --dp-duration-reveal: 0s; } #navigation-container .navigation-content { padding-bottom: 2000px; }',
+    })
+    const scrollListToEnd = () => page.evaluate(() => document.querySelector('#navigation-container')?.scrollTo(0, 1e6))
+    await scrollListToEnd()
     const getState = () =>
       page.evaluate(() => {
         const list = document.querySelector('#navigation-container')
@@ -565,12 +569,18 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
         })
         return `sticky at ${tops.join(', ')}; list at ${list?.scrollTop}`
       })
+    const getListScroll = async () => (await getState()).split('; ')[1]
     const atTop = await getState()
-    expect(atTop).toMatch(/list at [1-9]/)
+    const listScroll = await getListScroll()
+    expect(listScroll).toMatch(/^list at [1-9]/)
     await scrollTo(50)
     expect(await getState()).toBe(atTop)
     await scrollTo(1200)
     expect(await getState()).toBe(atTop)
+    // The list doesn't get longer when the header comes back
+    await scrollTo(1199)
+    await scrollListToEnd()
+    expect(await getListScroll()).toBe(listScroll)
   })
 
   test(`${featuresURL} - the top bar names the category while the category tabs are hidden, and nothing else in it moves`, async () => {

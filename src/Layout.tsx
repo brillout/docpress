@@ -553,12 +553,11 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
   //   with the page. (A `top` that depends on the scroll position is applied after the page has already moved.)
   // - Once out of view mid-page, scrolling up/down plays through a 220ms reveal/hide via --nav-mid-reveal
   //   (initScrollDirection.ts).
-  const sideTargets =
-    '.nav-left-sticky, .nav-left-height, .toc-rail-sticky, #navigation-container::after, .toc-rail-sticky::after'
+  const sideTargets = '.nav-left-sticky, .nav-left-height, .toc-rail-sticky'
   // Shared side-column sticky rules nested inside each height media query's scope (700..899px and <700px)
   const sideStickyRules = css`
     ${sideTargets} {
-      --nav-grown: max(0px, var(--nav-top-hide) - var(--nav-mid-reveal));
+      --nav-grown: min(var(--nav-top-hide), var(--nav-hideable) - var(--nav-mid-reveal));
       animation: dp-top-hide linear both;
       animation-duration: 1ms;
       animation-timeline: scroll(root);

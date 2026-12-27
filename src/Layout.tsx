@@ -547,8 +547,6 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
   }
 }`
 
-  // The menu is inside the header: the header stays in place until the menu has faded out
-  const menuShownOrClosing = '.menu-modal-show, .menu-modal-display-only-one'
   // A viewport without room for the sticky top nav:
   // - At the top of the page (0..--nav-hideable), the hideable header row(s) and both sidebars scroll away 1:1 with
   //   the page: they're sticky with a constant `top` that is --nav-hideable higher, so the browser moves them together
@@ -650,38 +648,36 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
   @media (height < ${viewHeightTopBarStays}px) {
     .doc-page:has(> .top-nav-sticky) {
       --nav-hideable: var(--nav-head-sticky-offset);
-    }
-    .top-nav-sticky {
-      --nav-hide-by: calc(var(--nav-hideable) + var(--block-margin));
-      top: calc(var(--nav-mid-reveal) - var(--nav-hide-by));
-      transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
-      html.nav-revealed & {
-        --nav-mid-reveal: var(--nav-hide-by);
+      --nav-hide-by: var(--nav-hideable);
+      .top-nav-sticky {
+        /* Its hairline too */
+        --nav-hide-by: calc(var(--nav-hideable) + var(--block-margin));
+        top: calc(var(--nav-mid-reveal) - var(--nav-hide-by));
+        transition: --nav-mid-reveal var(--dp-duration-reveal) var(--dp-ease-out);
       }
-      html.nav-at-top & {
-        transition: none;
-      }
-      html:is(${menuShownOrClosing}, :has(.top-nav-sticky *:focus-visible)) & {
-        --nav-mid-reveal: var(--nav-hide-by);
-        transition: none;
-      }
-    }
-    .top-nav-sticky ~ * {
       ${sideStickyRules}
+      .top-nav-sticky,
       ${sideTargets} {
         html.nav-revealed & {
-          --nav-mid-reveal: var(--nav-hideable);
+          --nav-mid-reveal: var(--nav-hide-by);
         }
         html.nav-at-top & {
           transition: none;
         }
-        html:is(${menuShownOrClosing}, :has(.top-nav-sticky *:focus-visible)) & {
-          --nav-mid-reveal: var(--nav-hideable);
+        html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) & {
+          --nav-mid-reveal: var(--nav-hide-by);
           transition: none;
         }
       }
     }
-    html.nav-hidden:not(${menuShownOrClosing}) .top-nav-sticky:not(:has(:focus-visible)) ~ * {
+    /* The menu dialog is inside the header: the header stays in place until the dialog has faded out */
+    @media (width <= ${viewTablet}px) {
+      html.menu-modal-display-only-one .doc-page > .top-nav-sticky {
+        --nav-mid-reveal: var(--nav-hide-by);
+        transition: none;
+      }
+    }
+    html.nav-hidden:not(.menu-modal-show) .top-nav-sticky:not(:has(:focus-visible)) ~ * {
       --nav-head-shown-height: 0px;
     }
   }

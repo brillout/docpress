@@ -35,9 +35,7 @@ function resolvePageContext(pageContext: PageContextServer) {
 
   assertHeadingsDefinition([...config.headings, ...config.headingsDetached])
 
-  const ret = getHeadingsResolved(config)
-  const { headingsDetachedResolved } = ret
-  const { headingsResolved } = ret
+  const { headingsResolved, headingsDetachedResolved } = getHeadingsResolved(config)
 
   const { activeHeading, isDetachedPage, activeCategoryName } = getActiveHeading(
     headingsResolved,

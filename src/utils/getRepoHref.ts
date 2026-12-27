@@ -1,8 +1,7 @@
 export { formatRepoHref }
 
-function formatRepoHref(github: string, path: string, editMode = false): string {
+function formatRepoHref(github: string, path: string): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
-  const viewMode = normalizedPath.endsWith('/') && !editMode ? 'tree' : 'blob'
-  const baseHref = `${github}/${viewMode}/main${normalizedPath}`
-  return editMode ? `${baseHref}?plain=1` : baseHref
+  const viewMode = normalizedPath.endsWith('/') ? 'tree' : 'blob'
+  return `${github}/${viewMode}/main${normalizedPath}`
 }

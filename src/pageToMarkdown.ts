@@ -3,10 +3,6 @@ export { pageToMarkdown }
 import { isPlainText } from './code-blocks/components/Pre.js'
 import { assert } from './utils/client.js'
 
-const headingTagRe = /^H[1-6]$/
-const trailingSpacesRe = /\s+$/
-const trailingNewlineRe = /\n$/
-
 // The page as Markdown, e.g. to paste it into an LLM. From what's rendered, not from the MDX source: links have their
 // titles and absolute URLs, a code block with choices has the selected one, components are rendered, and there's no UI
 // (buttons, dropdowns, icons).
@@ -16,11 +12,11 @@ function pageToMarkdown(): string {
   const titleEl = content.querySelector('.page-header h1')
   const title = titleEl ? titleEl.textContent.trim() : undefined
   const blocks = [
-    title !== undefined && title !== '' ? `# ${title}` : undefined,
+    title && `# ${title}`,
     `Source: ${window.location.origin}${window.location.pathname}`,
     toBlocks(content),
   ]
-  return `${blocks.filter((block): block is string => block !== undefined && block !== '').join('\n\n')}\n`
+  return `${blocks.filter(Boolean).join('\n\n')}\n`
 }
 
 const blockTags = new Set([
@@ -114,7 +110,7 @@ function toBlocks(parent: Element): string {
 
 function toBlock(element: Element): string {
   const tag = element.tagName.toUpperCase()
-  if (headingTagRe.test(tag))
+  if (/^H[1-6]$/.test(tag))
     return `${'#'.repeat(Number(tag[1]))} ${toInlineContent(element)
       .trim()
       .replace(/\s*\n\s*/g, ' ')}`
@@ -155,8 +151,8 @@ function toCodeBlock(pre: Element): string {
   // An empty line holds a space (rehype-pretty-code); a notation comment (e.g. `// [!code ++]`) leaves a trailing one
   let lines =
     lineElements.length > 0
-      ? lineElements.map((line) => line.textContent.replace(trailingSpacesRe, ''))
-      : code.textContent.replace(trailingNewlineRe, '').split('\n')
+      ? lineElements.map((line) => line.textContent.replace(/\s+$/, ''))
+      : code.textContent.replace(/\n$/, '').split('\n')
   // Whole-file diff markers come from <FileAdded> / <FileRemoved>; line markers from +/- diff classes
   const fileDiff = pre.closest('.diff-entire-file-added') ? '+' : pre.closest('.diff-entire-file-removed') ? '-' : null
   const lineDiffs = lineElements.map((line) =>
@@ -164,10 +160,10 @@ function toCodeBlock(pre: Element): string {
   )
   if (fileDiff !== null || lineDiffs.some((diff) => diff !== null)) {
     language = 'diff'
-    lines = lines.map((line, i) => `${fileDiff ?? lineDiffs[i] ?? ' '} ${line}`.replace(trailingSpacesRe, ''))
+    lines = lines.map((line, i) => `${fileDiff ?? lineDiffs[i] ?? ' '} ${line}`.replace(/\s+$/, ''))
   }
   const text = lines.join('\n')
-  const fence = '`'.repeat(Math.max(3, longestRun(text, '`') + 1))
+  const fence = '`'.repeat(Math.max(3, longestBacktickRun(text) + 1))
   return `${fence}${language}\n${text}\n${fence}`
 }
 
@@ -238,7 +234,7 @@ const inlineMarkers: Record<string, string> = {
 
 function toInlineCode(element: Element): string {
   const text = element.textContent
-  const fence = '`'.repeat(longestRun(text, '`') + 1)
+  const fence = '`'.repeat(longestBacktickRun(text) + 1)
   return fence.length > 1 ? `${fence} ${text} ${fence}` : `${fence}${text}${fence}`
 }
 
@@ -280,12 +276,6 @@ function collapseWhitespace(text: string) {
   return text.replace(/\s+/g, ' ')
 }
 
-function longestRun(text: string, character: string) {
-  let longest = 0
-  let current = 0
-  for (const c of text) {
-    current = c === character ? current + 1 : 0
-    longest = Math.max(longest, current)
-  }
-  return longest
+function longestBacktickRun(text: string) {
+  return Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length))
 }

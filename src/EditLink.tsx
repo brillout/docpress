@@ -10,7 +10,7 @@ import './EditLink.css'
 function EditLink({ className, children }: { className?: string; children: React.ReactNode }) {
   const pageContext = usePageContext()
   const { github } = pageContext.globalContext.config.docpress
-  const editUrl = formatRepoHref(github, usePageSourcePath(), true)
+  const editUrl = `${formatRepoHref(github, usePageSourcePath())}?plain=1`
   return (
     <a href={editUrl} className={cls(['edit-link', className])}>
       <svg

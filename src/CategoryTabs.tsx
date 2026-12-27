@@ -30,9 +30,7 @@ function CategoryTabs() {
                 aria-current={isCurrent ? 'true' : undefined}
                 style={{ '--color-category': color }}
               >
-                {titleIcon !== undefined && titleIcon !== '' && (
-                  <img src={titleIcon} alt="" className="category-tab-icon" />
-                )}
+                {titleIcon && <img src={titleIcon} alt="" className="category-tab-icon" />}
                 {parseMarkdownMini(title)}
               </a>
             ),
@@ -50,7 +48,7 @@ function NavHeadCategory() {
   const { title, titleIcon, color, pages } = category
   return (
     <a href={pages[0].url} className="category-tab is-current nav-head-category" style={{ '--color-category': color }}>
-      {titleIcon !== undefined && titleIcon !== '' && <img src={titleIcon} alt="" />}
+      {titleIcon && <img src={titleIcon} alt="" />}
       {parseMarkdownMini(title)}
     </a>
   )

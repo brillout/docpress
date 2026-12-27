@@ -381,53 +381,6 @@ function NavHeadStart({ hasCategoryInBar, hideNavHeadLogo }: { hasCategoryInBar:
   return hideNavHeadLogo ? null : <NavHeadLogo />
 }
 
-function NavHeadControls({
-  algolia,
-  darkMode,
-  docsUrl,
-}: {
-  algolia: boolean
-  darkMode: boolean
-  docsUrl: string | undefined
-}) {
-  const hasDocsUrl = docsUrl !== undefined && docsUrl !== ''
-  return (
-    <>
-      {algolia && <SearchLink />}
-      {/* On desktop, it's in <ExternalLinks> */}
-      {darkMode && <ThemeToggle className="icon-button nav-head-theme-toggle" />}
-      {hasDocsUrl && <DocsLink href={docsUrl} />}
-      {/* On desktop, the "Docs" link (landing page) or the category tabs (doc pages, beside the left navigation, see
-          getStyleLayout()) replace the "Docs" menu */}
-      <MenuToggleMain className={cls(['nav-head-menu-toggle', hasDocsUrl && 'show-only-on-mobile'])} />
-    </>
-  )
-}
-
-function NavHeadSecondary({
-  topNavigation,
-  hasNavMaxWidth,
-}: {
-  topNavigation: React.ReactNode
-  hasNavMaxWidth: boolean
-}) {
-  return (
-    <div className="nav-head-secondary">
-      {topNavigation}
-      {hasNavMaxWidth && <div className="desktop-grow" />}
-      <ExternalLinks
-        atRightEdge
-        style={{
-          display: 'inline-flex',
-          fontSize: '1.06em',
-          paddingRight: 'var(--main-view-padding)',
-          paddingLeft: 'var(--padding-side)',
-        }}
-      />
-    </div>
-  )
-}
-
 function NavHead({
   hasSeveralCategories,
   hasCategoryInBar,
@@ -443,7 +396,6 @@ function NavHead({
   } = pageContext.globalContext.config.docpress
   const { isLandingPage } = pageContext.resolved
   const hasNavMaxWidth = navMaxWidth !== undefined && navMaxWidth > 0
-  const hasTopNavigation = topNavigation !== undefined && topNavigation !== null && topNavigation !== false
   // With category tabs, the landing page's "Docs" links to the docs where the tabs take over on desktop
   const docsUrl =
     hasSeveralCategories && isLandingPage
@@ -451,7 +403,7 @@ function NavHead({
       : undefined
   // The category tabs without `topNavigation`: the search centered in the bar, "Docs" next to it on the landing page
   // (the search doesn't move between the landing page and the docs)
-  const isSearchCentered = hasNavMaxWidth && hasSeveralCategories && !hasTopNavigation && Boolean(algolia)
+  const isSearchCentered = hasNavMaxWidth && hasSeveralCategories && !topNavigation && Boolean(algolia)
 
   return (
     <nav
@@ -485,8 +437,26 @@ function NavHead({
         >
           <NavHeadStart hasCategoryInBar={hasCategoryInBar} hideNavHeadLogo={isLandingPage && !hasNavMaxWidth} />
           {hasNavMaxWidth && !isSearchCentered && <div className="desktop-grow" />}
-          <NavHeadControls algolia={Boolean(algolia)} darkMode={Boolean(darkMode)} docsUrl={docsUrl} />
-          <NavHeadSecondary topNavigation={topNavigation} hasNavMaxWidth={hasNavMaxWidth} />
+          {algolia && <SearchLink />}
+          {/* On desktop, it's in <ExternalLinks> */}
+          {darkMode && <ThemeToggle className="icon-button nav-head-theme-toggle" />}
+          {docsUrl && <DocsLink href={docsUrl} />}
+          {/* On desktop, the "Docs" link (landing page) or the category tabs (doc pages, beside the left navigation, see
+              getStyleLayout()) replace the "Docs" menu */}
+          <MenuToggleMain className={cls(['nav-head-menu-toggle', !!docsUrl && 'show-only-on-mobile'])} />
+          <div className="nav-head-secondary">
+            {topNavigation}
+            {hasNavMaxWidth && <div className="desktop-grow" />}
+            <ExternalLinks
+              atRightEdge
+              style={{
+                display: 'inline-flex',
+                fontSize: '1.06em',
+                paddingRight: 'var(--main-view-padding)',
+                paddingLeft: 'var(--padding-side)',
+              }}
+            />
+          </div>
         </div>
       </div>
       {/* <MenuModal> is inside here because `container-type` on the page wrapper traps `position: fixed` — https://github.com/brillout/docpress/pull/177 */}
@@ -1017,7 +987,7 @@ function MenuToggle({ menuId, ...props }: PropsDiv & { menuId: number }) {
   return (
     <div
       {...props}
-      className={[`colorize-on-hover menu-toggle menu-toggle-${menuId}`, props.className].filter(Boolean).join(' ')}
+      className={cls([`colorize-on-hover menu-toggle menu-toggle-${menuId}`, props.className])}
       role="button"
       tabIndex={0}
       aria-expanded={false}

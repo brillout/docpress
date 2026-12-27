@@ -397,9 +397,7 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     await open(featuresURL, 'tablet')
     await openWithKeyboard(closeButton)
     await openWithKeyboard(closeButton)
-    // Once the scroll event is past (a scroll of the page closes the menu)
     await scrollTo(400)
-    await waitTwoFrames()
     await openWithKeyboard(closeButton)
   })
 
@@ -741,7 +739,6 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     // Hidden at once
     await page.addStyleTag({ content: ':root { --dp-duration-reveal: 0s; }' })
     await scrollTo(1200)
-    await waitTwoFrames()
     expect(await isNavHidden()).toBe(false)
     await expectHeaderRows(headerShown)
   })

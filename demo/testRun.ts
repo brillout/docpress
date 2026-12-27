@@ -403,6 +403,25 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     await openWithKeyboard(closeButton)
   })
 
+  test(`${featuresURL} - closing the menu dialog on a slightly scrolled page: it fades out in place (phone held sideways)`, async () => {
+    await openAtScroll(featuresURL, 'phoneSideways', 20)
+    // Not `page.click()`: it scrolls the page back to the top
+    const toggle = await page.locator('.menu-toggle-0').boundingBox()
+    if (!toggle) throw new Error('Missing .menu-toggle-0')
+    await page.mouse.click(toggle.x + toggle.width / 2, 20)
+    const topsWhileVisible = page.evaluate(async () => {
+      const menu = document.getElementById('menu-modal-wrapper')
+      const tops = new Set<number>()
+      while (menu?.checkVisibility({ visibilityProperty: true })) {
+        tops.add(menu.getBoundingClientRect().top)
+        await new Promise<number>((resolve) => requestAnimationFrame(resolve))
+      }
+      return Array.from(tops)
+    })
+    await page.click('#menu-modal-wrapper .menu-modal-close')
+    expect((await topsWhileVisible).join()).toBe('0')
+  })
+
   test(`${featuresURL} - "Docs" menu wherever the left navigation is hidden`, async () => {
     const isMenuToggleShown = async (url: string, viewport: Viewport) => {
       await open(url, viewport)
@@ -799,6 +818,7 @@ function expectAlgoliaCategory(html: string, category: string, order: number) {
 type Page = typeof page
 const viewports = {
   phone: { width: 390, height: 844 },
+  phoneSideways: { width: 800, height: 390 },
   tablet: { width: 800, height: 720 },
   // Between `viewTablet` (1016) and `viewDesktop` (1061): a desktop too narrow for the left navigation
   desktopNarrow: { width: 1040, height: 720 },

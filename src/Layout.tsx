@@ -547,6 +547,8 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
   }
 }`
 
+  // The menu is inside the header: the header stays in place until the menu has faded out
+  const menuShownOrClosing = '.menu-modal-show, .menu-modal-display-only-one'
   // A viewport without room for the sticky top nav:
   // - At the top of the page (0..--nav-hideable), the hideable header row(s) and both sidebars scroll away 1:1 with
   //   the page: they're sticky with a constant `top` that is --nav-hideable higher, so the browser moves them together
@@ -659,7 +661,7 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
       html.nav-at-top & {
         transition: none;
       }
-      html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) & {
+      html:is(${menuShownOrClosing}, :has(.top-nav-sticky *:focus-visible)) & {
         --nav-mid-reveal: var(--nav-hide-by);
         transition: none;
       }
@@ -673,13 +675,13 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
         html.nav-at-top & {
           transition: none;
         }
-        html:is(.menu-modal-show, :has(.top-nav-sticky *:focus-visible)) & {
+        html:is(${menuShownOrClosing}, :has(.top-nav-sticky *:focus-visible)) & {
           --nav-mid-reveal: var(--nav-hideable);
           transition: none;
         }
       }
     }
-    html.nav-hidden:not(.menu-modal-show) .top-nav-sticky:not(:has(:focus-visible)) ~ * {
+    html.nav-hidden:not(${menuShownOrClosing}) .top-nav-sticky:not(:has(:focus-visible)) ~ * {
       --nav-head-shown-height: 0px;
     }
   }

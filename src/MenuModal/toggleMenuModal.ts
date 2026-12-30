@@ -64,7 +64,9 @@ function followHeight(menuId: number) {
     const container = document.getElementById('menu-navigation-container')
     // ResizeObserver can fire as the menu unmounts or with an empty entry list
     if (!container || !entry) return
-    container.style.setProperty('--menu-height', window.getComputedStyle(entry.target).height)
+    const { height } = window.getComputedStyle(entry.target)
+    // In the next frame: the new height can add a scrollbar, which resizes the menu again (a ResizeObserver loop error)
+    requestAnimationFrame(() => container.style.setProperty('--menu-height', height))
   })
   modalState.heightObserver.disconnect()
   const menuEl = document.getElementById(`menu-navigation-${menuId}`)

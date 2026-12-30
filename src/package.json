@@ -83,7 +83,7 @@
     "vike": "^0.4.255",
     "vite": "^8.0.8"
   },
-  "repository": "https://github.com/brillout/docpress",
+  "repository": "https://github.com/gemstk/docpress",
   "license": "MIT",
   "publishConfig": {
     "access": "public"

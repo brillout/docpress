@@ -104,7 +104,7 @@ function parseHeadingLine(line: string): ParsedHeadingLine {
 
   // Support custom anchor: `## Some Title{#custom-anchor}`
   const customAnchor = /(?<={#).*(?=})/g.exec(titleMdx)?.[0] ?? null
-  const pageSectionTitle = customAnchor !== null ? titleMdx.replace(/{#.*}/g, '') : titleMdx
+  const pageSectionTitle = customAnchor !== null ? titleMdx.replace(/{#.*}/g, '').trimEnd() : titleMdx
   return { pageSectionLevel, pageSectionTitle, customAnchor }
 }
 

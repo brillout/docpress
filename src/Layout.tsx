@@ -43,7 +43,6 @@ import { SearchLink } from './docsearch/SearchLink.js'
 import { css } from './utils/css.js'
 import { Style } from './utils/Style.js'
 import { cls } from './utils/cls.js'
-import { iconBooks } from './icons/index.js'
 import { PageHeader, PageFooter } from './PageChrome.js'
 import { TocRail } from './TocRail.js'
 import { CategoryTabs, NavHeadCategory } from './CategoryTabs.js'
@@ -346,7 +345,7 @@ function getStyleNavLeft() {
 #navigation-container {
   min-width: ${navLeftWidthMin}px;
 }
-.nav-item {
+#navigation-container .nav-item {
   box-sizing: content-box;
   max-width: ${navLeftWidthMax}px;
 }`
@@ -464,7 +463,14 @@ function NavHead({
         </div>
       </div>
       {/* <MenuModal> is inside here because `container-type` on the page wrapper traps `position: fixed` — https://github.com/brillout/docpress/pull/177 */}
-      <MenuModal />
+      <MenuModal
+        head={
+          <>
+            <NavHeadLogo />
+            {darkMode && <ThemeToggle className="icon-button" />}
+          </>
+        }
+      />
     </nav>
   )
 }
@@ -724,7 +730,14 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
 @media (${viewMobile}px < width <= ${viewTablet}px) {
   .nav-head-content {
     --icon-text-padding: 8px;
-    --padding-side: 20px;
+    --padding-side: 14px;
+  }
+  /* The logo on the left, the others on the right: like the open menu's head (MenuModal.tsx) */
+  .nav-head-content > :is(.nav-head-logo, .nav-head-start) {
+    margin-right: auto;
+  }
+  .nav-head-content > .nav-head-menu-toggle {
+    padding-right: var(--main-view-padding);
   }
 }`
 
@@ -791,11 +804,42 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
   .nav-head-docs-link,
   .text-docs {
     display: flex;
+    align-items: center;
   }
   .text-menu,
   .nav-head .nav-head-theme-toggle,
   .show-only-on-mobile {
     display: none;
+  }
+  /* The top bar's items: their cell is the bar's full height, their fill (hovered, focused, menu open) is a pill as tall
+     as the search field */
+  :is(.menu-toggle, .nav-head-docs-link, .nav-head-secondary > a) {
+    position: relative;
+    z-index: 0;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: calc(50% - 17px) 0;
+      z-index: -1;
+      border-radius: var(--dp-radius-md);
+      background: var(--dp-color-surface-hover);
+      opacity: 0;
+      transition: opacity var(--dp-duration) ease;
+    }
+    &:is([aria-expanded='true'], :focus-visible)::before {
+      opacity: 1;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      &:hover::before {
+        opacity: 1;
+      }
+    }
+    &:focus-visible {
+      outline: none;
+      &::before {
+        outline: 2px solid var(--dp-color-primary);
+      }
+    }
   }
   /* A menu's toggle while its menu is open */
   .menu-toggle[aria-expanded='true'] {
@@ -803,9 +847,6 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
     [class^='decolorize-'],
     [class*=' decolorize-'] {
       filter: grayscale(0) opacity(1);
-    }
-    &::before {
-      clip-path: inset(0);
     }
     & .caret-icon-left {
       transform: rotate(-90deg);
@@ -1055,15 +1096,24 @@ function CaretIcon({ style }: { style: React.CSSProperties }) {
     </svg>
   )
 }
+// Drawn like the search icon next to it (SearchLink.tsx)
 function DocsIcon() {
   return (
-    <img
-      src={iconBooks}
-      alt=""
-      width={18}
-      style={{ marginRight: 'calc(var(--icon-text-padding) + 2px)', position: 'relative', top: 2 }}
-      className="decolorize-5"
-    />
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      width="17"
+      height="17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      style={{ marginRight: 8, color: 'var(--dp-color-muted)' }}
+    >
+      <path d="M12 7v13M12 7c-1.5-2-4-3-9-3v13c5 0 7.5 1 9 3 1.5-2 4-3 9-3V4c-5 0-7.5 1-9 3Z" />
+    </svg>
   )
 }
 function MenuIcon() {

@@ -4,19 +4,19 @@ export { menuPaddingX }
 import React, { useEffect, useState } from 'react'
 import { assert } from '../utils/server.js'
 import { getViewportWidth } from '../utils/getViewportWidth.js'
-import { viewTablet, navLeftWidthMax, navLeftWidthMin, bodyMaxWidth } from '../layoutConstants.js'
+import { viewTablet, bodyMaxWidth } from '../layoutConstants.js'
 import { Collapsible } from './Collapsible.js'
 import { ColumnMap, getNavItemsWithComputed, NavItem, NavItemComponent, NavItemComputed } from '../NavItemComponent.js'
 import { usePageContext } from '../utils/usePageContext.js'
-import './NavigationWithColumnLayout.css'
 import { Style } from '../utils/Style.js'
 import { css } from '../utils/css.js'
 
 const marginBottomOnExpand = 15
 // Desktop: the menu is a panel sized to its columns (MenuModal.tsx)
-const menuColumnWidth = 240
-const menuColumnGap = 40
-const menuPaddingX = 28
+const menuColumnWidth = 228
+const menuColumnGap = 16
+const menuPaddingX = 18
+const menuMarginX = 16
 const getMenuWidth = (numberOfColumns: number) =>
   numberOfColumns * menuColumnWidth + (numberOfColumns - 1) * menuColumnGap + 2 * menuPaddingX
 function NavigationWithColumnLayout(props: { navItems: NavItem[] }) {
@@ -40,9 +40,7 @@ function NavigationWithColumnLayout(props: { navItems: NavItem[] }) {
   }, [])
   const availableWidth = viewportWidth && Math.min(viewportWidth, bodyMaxWidth)
   const navItemsByColumnLayouts = getNavItemsByColumnLayouts(navItemsWithComputed, availableWidth)
-  const columnWidthBase = navLeftWidthMax + 20
   const maxColumns = Math.max(...navItemsByColumnLayouts.map((layout) => layout.columns.length), 1)
-  const widthMax = maxColumns * columnWidthBase
   return (
     <>
       <Style>{getStyle()}</Style>
@@ -71,17 +69,10 @@ function NavigationWithColumnLayout(props: { navItems: NavItem[] }) {
 }
 @media (width <= ${viewTablet}px) {
   .columns-wrapper {
-    width: 100%;
-    max-width: min(100%, ${widthMax}px);
-    margin: auto;
-    padding-left: 3px;
-  }
-  .menu-columns {
-    justify-content: space-between;
+    padding: 0 10px;
   }
   .menu-column {
     flex-grow: 1;
-    max-width: ${navLeftWidthMax}px;
   }
 }
 @media (width > ${viewTablet}px) {
@@ -94,7 +85,7 @@ function NavigationWithColumnLayout(props: { navItems: NavItem[] }) {
     .map(
       (columnLayout, i) => css`
   html.menu-modal-show-${i} #menu-modal-wrapper {
-    --menu-width: min(${getMenuWidth(columnLayout.columns.length)}px, 100% - 32px);
+    --menu-width: min(${getMenuWidth(columnLayout.columns.length)}px, 100% - ${2 * menuMarginX}px);
   }`,
     )
     .join('')}
@@ -176,7 +167,6 @@ function MenuColumnLayout({
                   ))}
                 </div>
               ))}
-              <CategoryBorder navItemLevel1={columnLayout.navItemLevel1} />
             </div>
           </Collapsible>
         </div>
@@ -212,15 +202,10 @@ function MenuCategoryColumn({
           {category.navItems.map((navItem, l) => (
             <NavItemComponent key={l} navItem={navItem} />
           ))}
-          <CategoryBorder navItemLevel1={category.navItemLevel1} />
         </Collapsible>
       ))}
     </div>
   )
-}
-function CategoryBorder({ navItemLevel1 }: { navItemLevel1: NavItemComputed }) {
-  assert(navItemLevel1.level === 1)
-  return <div className="category-border" style={{ background: navItemLevel1.color! }} />
 }
 
 type NavItemsByColumnLayout =
@@ -240,7 +225,13 @@ type NavItemsByColumnLayout =
     }
 function getNavItemsByColumnLayouts(navItems: NavItemComputed[], availableWidth: number = 0): NavItemsByColumnLayout[] {
   const navItemsByColumnEntries = getNavItemsByColumnEntries(navItems)
-  const numberOfColumnsMax = Math.floor(availableWidth / navLeftWidthMin) || 1
+  // Phones and tablets: a single list of collapsible categories
+  const numberOfColumnsMax =
+    availableWidth <= viewTablet
+      ? 1
+      : Math.floor(
+          (availableWidth - 2 * menuMarginX - 2 * menuPaddingX + menuColumnGap) / (menuColumnWidth + menuColumnGap),
+        )
   const navItemsByColumnLayouts: NavItemsByColumnLayout[] = navItemsByColumnEntries.map(
     ({ columnEntries, isFullWidthCategory }) => {
       const numberOfColumns = getBalancedNumberOfColumns(
@@ -294,8 +285,8 @@ function getNavItemsByColumnLayouts(navItems: NavItemComputed[], availableWidth:
 function getBalancedNumberOfColumns(columnEntries: ColumnEntry[], numberOfColumnsMax: number): number {
   // The rendered heights (px) of a category's title, a group label and an item; the current page's sections (level 3)
   // are left out: the layout doesn't change from one page to another
-  const rowHeights: Record<number, number> = { 1: 43, 4: 40, 2: 31, 3: 0 }
-  const gapBetweenEntries = 26
+  const rowHeights: Record<number, number> = { 1: 44, 4: 38, 2: 32, 3: 0 }
+  const gapBetweenEntries = 15
   const getEntryHeight = (columnEntry: ColumnEntry) =>
     columnEntry.navItems.reduce((height, navItem) => height + (rowHeights[navItem.level] ?? 0), 0)
   const getHeight = (numberOfColumns: number) => {

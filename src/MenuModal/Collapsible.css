@@ -1,12 +1,7 @@
 /* A collapsible's head has a chevron (not in the left navigation, nor in the Docs menu's columns on desktop) */
-.collapsible-head > .nav-item {
-  position: relative;
-}
 .collapsible-icon {
   display: none;
-  position: absolute;
-  right: -16px;
-  top: calc(50% - 5px);
+  margin-left: 10px;
   transition: transform var(--dp-duration-reveal) var(--dp-ease-out);
   .collapsible-head > .nav-item > & {
     display: block;

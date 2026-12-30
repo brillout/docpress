@@ -3,7 +3,7 @@ export { MenuModal }
 import React from 'react'
 import { usePageContext } from './utils/usePageContext.js'
 import { css } from './utils/css.js'
-import { viewDesktop, viewTablet, viewMobile } from './layoutConstants.js'
+import { viewTablet } from './layoutConstants.js'
 import { menuPaddingX } from './MenuModal/NavigationWithColumnLayout.js'
 import { ExternalLinks } from './ExternalLinks.js'
 import { Style } from './utils/Style.js'
@@ -15,7 +15,7 @@ import {
 } from './MenuModal/toggleMenuModal.js'
 import { EditLink } from './EditLink.js'
 
-function MenuModal() {
+function MenuModal({ head }: { head: React.ReactNode }) {
   const pageContext = usePageContext()
   return (
     <>
@@ -26,8 +26,10 @@ function MenuModal() {
         onMouseOver={keepMenuModalOpenOnMouseOver}
         onMouseLeave={closeMenuModalOnMouseLeave}
       >
-        {/* First: the first focus stop of the (mobile) dialog */}
-        <CloseButton className="show-only-on-mobile" />
+        <div className="menu-modal-head show-only-on-mobile">
+          {head}
+          <CloseButton />
+        </div>
         <div
           id="menu-modal-scroll-container"
           className="scroll-fade"
@@ -104,7 +106,7 @@ html:not(.menu-modal-show) #menu-modal-wrapper {
     height: 9px;
   }
   .menu-navigation-content {
-    padding: 20px ${menuPaddingX}px 24px;
+    padding: 14px ${menuPaddingX}px 4px;
   }
   html:not(.menu-modal-show) #menu-modal-wrapper {
     pointer-events: none;
@@ -129,11 +131,19 @@ html:not(.menu-modal-show) #menu-modal-wrapper {
     transform: translateX(-50%);
     background: var(--dp-color-bg);
   }
+  ${/* The top bar stays in place: the same logo and theme toggle, then the close button */ ''}
+  .menu-modal-head {
+    --icon-text-padding: min(8px, 1.3cqw);
+    display: flex;
+    align-items: center;
+    height: var(--nav-head-height);
+    padding-right: 12px;
+    border-bottom: 1px solid var(--dp-color-border);
+    .nav-head-logo {
+      margin-right: auto;
+    }
+  }
   .menu-modal-close {
-    position: fixed;
-    top: 12px;
-    right: 12px;
-    z-index: 10;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -142,29 +152,19 @@ html:not(.menu-modal-show) #menu-modal-wrapper {
     padding: 0;
     border: 0;
     border-radius: var(--dp-radius-md);
-    background: var(--dp-color-bg);
+    background: none;
     color: var(--dp-color-muted);
     cursor: pointer;
   }
   #menu-modal-scroll-container {
     ${/* The visible viewport (mobile browsers' toolbars come and go) */ ''}
-    height: 100dvh;
+    height: calc(100dvh - var(--nav-head-height));
+    padding-top: 10px;
+    box-sizing: border-box;
     ${/* Place <ExternalLinks> and <EditLink> to the bottom */ ''}
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-  }
-  ${/* The first row lines up with the close button */ ''}
-  @media (width <= ${viewMobile}px) {
-    #menu-modal-scroll-container {
-      padding-top: 10px;
-    }
-  }
-  ${/* Tablet: the categories aren't collapsible, their heads have a top margin */ ''}
-  @media (width > ${viewMobile}px) {
-    #menu-modal-scroll-container {
-      padding-top: 5.5px;
-    }
   }
   ${/* Closing is quicker than opening */ ''}
   html:not(.menu-modal-show) #menu-modal-wrapper {
@@ -181,21 +181,14 @@ html:not(.menu-modal-show) #menu-modal-wrapper {
     overflow: hidden;
   }
 }
-
-${/* Hide same-page headings navigation */ ''}
-@container container-viewport (width >= ${viewDesktop}px) {
-  #menu-modal-wrapper .nav-item-level-3 {
-    display: none;
-  }
-}
 `
 }
 
-function CloseButton({ className }: { className: string }) {
+function CloseButton() {
   return (
     <button
       type="button"
-      className={`menu-modal-close scale-on-press ${className}`}
+      className="menu-modal-close icon-button scale-on-press"
       onClick={closeMenuModalAndFocusToggle}
       aria-label="Close menu"
       data-label-position="bottom-right"

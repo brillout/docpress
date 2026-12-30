@@ -3,7 +3,7 @@ export { MenuModal }
 import React from 'react'
 import { usePageContext } from './utils/usePageContext.js'
 import { css } from './utils/css.js'
-import { viewTablet } from './layoutConstants.js'
+import { viewMobile, viewTablet } from './layoutConstants.js'
 import { menuPaddingX } from './MenuModal/NavigationWithColumnLayout.js'
 import { ExternalLinks } from './ExternalLinks.js'
 import { Style } from './utils/Style.js'
@@ -132,16 +132,21 @@ html.menu-modal-show #menu-modal-wrapper {
     transform: translateX(-50%);
     background: var(--dp-color-bg);
   }
-  ${/* The top bar stays in place: the same logo and theme toggle, then the close button */ ''}
+  ${/* Covers the top bar: its height, text size, color and spacing (.nav-head-content), so that the logo stays in place */ ''}
   .menu-modal-head {
     --icon-text-padding: min(8px, 1.3cqw);
     display: flex;
     align-items: center;
     height: var(--nav-head-height);
     padding-right: 12px;
-    border-bottom: 1px solid var(--dp-color-border);
+    box-shadow: 0 1px 0 var(--dp-color-border);
+    font-size: 14.2px;
+    color: var(--dp-color-muted);
     .nav-head-logo {
       margin-right: auto;
+    }
+    @media (width > ${viewMobile}px) {
+      --icon-text-padding: 8px;
     }
   }
   .menu-modal-close {

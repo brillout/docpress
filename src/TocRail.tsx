@@ -55,7 +55,6 @@ function BackToTop({ withProgress }: { withProgress: boolean }) {
       className="toc-back-to-top"
       onClick={() => {
         const isReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        window.dispatchEvent(new Event('dp:scroll-to-top'))
         window.scrollTo({ top: 0, behavior: isReducedMotion ? 'auto' : 'smooth' })
       }}
     >

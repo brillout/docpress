@@ -437,13 +437,15 @@ function testRun(cmd: 'pnpm run dev' | 'pnpm run preview') {
     await autoRetry(async () => expect(await isNavHidden()).toBe(true), { timeout: 5 * 1000 })
     await page.hover('.menu-toggle-0')
     await page.waitForSelector('#menu-navigation-0', { state: 'visible' })
-    const panelGap = await page.evaluate(() => {
-      const [bar, menu] = ['.nav-head', '#menu-modal-wrapper'].map((s) =>
-        document.querySelector(s)?.getBoundingClientRect(),
-      )
-      return bar && menu && menu.top - bar.bottom
-    })
-    expect(panelGap).toBe(8)
+    const getPanelGap = () =>
+      page.evaluate(() => {
+        const [bar, menu] = ['.nav-head', '#menu-modal-wrapper'].map((s) =>
+          document.querySelector(s)?.getBoundingClientRect(),
+        )
+        return bar && menu && menu.top - bar.bottom
+      })
+    // Once it has slid into place
+    await autoRetry(async () => expect(await getPanelGap()).toBe(8), { timeout: 5 * 1000 })
   })
 
   test(`${featuresURL} - "Skip to content" focused on a scrolled page`, async () => {

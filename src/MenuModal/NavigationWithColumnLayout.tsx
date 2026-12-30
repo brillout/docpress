@@ -97,17 +97,14 @@ function NavigationWithColumnLayout(props: { navItems: NavItem[] }) {
     min-width: 0;
   }
   #menu-navigation-container {
-    --transition-menu-height-duration: 250ms;
     position: relative;
     overflow: hidden;
-    transition: height var(--transition-menu-height-duration) var(--dp-ease-out);
-  }
-  ${/* Its menus are absolutely positioned: the current one's height (followHeight(), toggleMenuModal.ts) */ ''}
-  html.menu-modal-show #menu-navigation-container {
+    ${/* Its menus are absolutely positioned: the current one's height (followHeight(), toggleMenuModal.ts) */ ''}
     height: var(--menu-height);
   }
-  html:not(.menu-modal-show) #menu-navigation-container {
-    height: 0;
+  ${/* Switching from one menu to another (opening and closing: at its full size) */ ''}
+  html.menu-modal-show:not(.menu-modal-display-only-one) #menu-navigation-container {
+    transition: height var(--dp-duration-reveal) var(--dp-ease-out);
   }
  ${navItemsByColumnLayouts
    .map((_, i) => {

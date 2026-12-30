@@ -68,16 +68,22 @@ ${/* Absolute inside the top bar, so that the dropdown tracks it on scroll. The 
   position: absolute;
   z-index: 199;
 }
-${/* Closed: out of the tab order, once the closing transition is done (it transitions \`visibility\`) */ ''}
+${/* Closed: out of the tab order, once it has faded out (it transitions \`visibility\`). Closing is quicker than opening. */ ''}
 html:not(.menu-modal-show) #menu-modal-wrapper {
+  opacity: 0;
   visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--dp-duration) ease, translate var(--dp-duration) ease, visibility var(--dp-duration) ease;
+}
+${/* Opening: visible at once (e.g. to move the focus inside) */ ''}
+html.menu-modal-show #menu-modal-wrapper {
+  transition: opacity var(--dp-duration-reveal) var(--dp-ease-out), translate var(--dp-duration-reveal) var(--dp-ease-out);
 }
 
 @media (width > ${viewTablet}px) {
   ${/* A raised panel floating just below the top bar: centered on its menu's toggle (--menu-anchor, toggleMenuModal.ts), */ ''}
   ${/* sized to its columns (--menu-width, NavigationWithColumnLayout.tsx), kept within the frame */ ''}
   #menu-modal-wrapper {
-    --transition-menu-close-duration: 250ms;
     top: calc(var(--nav-head-height) + 8px);
     width: var(--menu-width, calc(100% - 32px));
     left: clamp(
@@ -109,16 +115,11 @@ html:not(.menu-modal-show) #menu-modal-wrapper {
     padding: 14px ${menuPaddingX}px 4px;
   }
   html:not(.menu-modal-show) #menu-modal-wrapper {
-    pointer-events: none;
-    transition: opacity var(--transition-menu-close-duration) ease, visibility var(--transition-menu-close-duration) ease;
-  }
-  ${/* Opening: in place, visible at once (e.g. to move the focus inside) */ ''}
-  html.menu-modal-show.menu-modal-display-only-one #menu-modal-wrapper {
-    transition: opacity var(--dp-duration-reveal) var(--dp-ease-out);
+    translate: 0 -4px;
   }
   ${/* Switching from one menu to another: the panel glides to its toggle and its width */ ''}
   html.menu-modal-show:not(.menu-modal-display-only-one) #menu-modal-wrapper {
-    transition: opacity var(--dp-duration-reveal) var(--dp-ease-out), visibility var(--dp-duration-reveal) var(--dp-ease-out),
+    transition: opacity var(--dp-duration-reveal) var(--dp-ease-out), translate var(--dp-duration-reveal) var(--dp-ease-out),
       left var(--dp-duration-reveal) var(--dp-ease-out), width var(--dp-duration-reveal) var(--dp-ease-out);
   }
 }
@@ -165,16 +166,6 @@ html:not(.menu-modal-show) #menu-modal-wrapper {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-  }
-  ${/* Closing is quicker than opening */ ''}
-  html:not(.menu-modal-show) #menu-modal-wrapper {
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--dp-duration) ease, visibility var(--dp-duration) ease;
-  }
-  ${/* Opening: visible at once (e.g. to move the focus inside) */ ''}
-  html.menu-modal-show #menu-modal-wrapper {
-    transition: opacity var(--dp-duration-reveal) var(--dp-ease-out);
   }
   ${/* Disable scrolling of main view (scrollbar-gutter is toggled in toggleMenuModal.ts only when a classic scrollbar is present) */ ''}
   html.menu-modal-show {

@@ -1,4 +1,5 @@
 export { NavItemComponent }
+export { Chevron }
 export { getNavItemsWithComputed }
 export type { NavItem }
 export type { NavItemComputed }

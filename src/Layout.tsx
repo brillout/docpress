@@ -7,7 +7,7 @@ export { MenuToggle }
 // - We use --padding-side because we cannot set a fixed max-width on the <NavHead> container .nav-head-content — DocPress doesn't know how many extra <NavHead> elements the user adds using the +docpress.topNavigation setting.
 
 import React from 'react'
-import { getNavItemsWithComputed, NavItem, NavItemComponent } from './NavItemComponent.js'
+import { Chevron, getNavItemsWithComputed, NavItem, NavItemComponent } from './NavItemComponent.js'
 import { parseMarkdownMini } from './parseMarkdownMini.js'
 import { usePageContext } from './utils/usePageContext.js'
 import {
@@ -848,12 +848,6 @@ function getStyleLayout(isNavLeftAlwaysHidden: boolean) {
     [class*=' decolorize-'] {
       filter: grayscale(0) opacity(1);
     }
-    & .caret-icon-left {
-      transform: rotate(-90deg);
-    }
-    & .caret-icon-right {
-      transform: rotate(90deg);
-    }
   }
   .desktop-grow,
   .has-max-width .nav-head-secondary {
@@ -1055,45 +1049,12 @@ function MenuToggle({ menuId, ...props }: PropsDiv & { menuId: number }) {
       onTouchStart={ignoreHoverOnTouchStart}
     >
       {props.children}
-      <CaretIcon
-        style={{
-          width: 11,
-          marginLeft: 'calc(var(--icon-text-padding) - 1px)',
-          flexShrink: 0,
-          color: 'var(--dp-color-subtle)',
-          position: 'relative',
-          top: 1,
-        }}
+      <Chevron
+        className="caret-icon"
+        height={6.5}
+        style={{ marginLeft: 8, flexShrink: 0, color: 'var(--dp-color-subtle)', position: 'relative', top: 1 }}
       />
     </div>
-  )
-}
-function CaretIcon({ style }: { style: React.CSSProperties }) {
-  return (
-    // - Inspired by stripe.com
-    // - Alternative caret SVGs: https://gist.github.com/brillout/dbf05e1fb79a34169cc2d0d5eaf58c01
-    // - The rounded caret (`caret.svg`) doesn't look nice when flipped:
-    // -   https://github.com/brillout/docpress/commit/0ff937d8caf5fc439887ef495e2d2a700234dfb1
-    // - https://github.com/brillout/docpress/pull/39
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 9.24 5.858"
-      style={{
-        overflow: 'visible',
-        ...style,
-      }}
-      className="caret-icon"
-    >
-      <g className="caret-icon-left">
-        <path
-          fill="currentColor"
-          d="m4.001 5.24.619.618 1.237-1.237-.618-.619L4 5.241zm-4-4 4 4L5.24 4.001l-4-4L0 1.241z"
-        ></path>
-      </g>
-      <g className="caret-icon-right">
-        <path fill="currentColor" d="m5.239 5.239-.619.618L3.383 4.62l.618-.619L5.24 5.24Zm4-4-4 4L4 4l4-4z"></path>
-      </g>
-    </svg>
   )
 }
 // Drawn like the search icon next to it (SearchLink.tsx)

@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react'
 import { assert } from '../utils/server.js'
 import { getViewportWidth } from '../utils/getViewportWidth.js'
 import { viewTablet, bodyMaxWidth } from '../layoutConstants.js'
+import { isMobileNav } from './toggleMenuModal.js'
 import { Collapsible } from './Collapsible.js'
 import { ColumnMap, getNavItemsWithComputed, NavItem, NavItemComponent, NavItemComputed } from '../NavItemComponent.js'
 import { usePageContext } from '../utils/usePageContext.js'
@@ -224,7 +225,7 @@ function getNavItemsByColumnLayouts(navItems: NavItemComputed[], availableWidth:
   const navItemsByColumnEntries = getNavItemsByColumnEntries(navItems)
   // Phones and tablets: a single list of collapsible categories
   const numberOfColumnsMax =
-    availableWidth <= viewTablet
+    !availableWidth || isMobileNav()
       ? 1
       : Math.floor(
           (availableWidth - 2 * menuMarginX - 2 * menuPaddingX + menuColumnGap) / (menuColumnWidth + menuColumnGap),

@@ -2,6 +2,7 @@ export { toggleMenuModal }
 export { closeMenuModal }
 export { closeMenuModalAndFocusToggle }
 export { initMenuModalCloseListeners }
+export { isMobileNav }
 // Hover handling
 export { ignoreHoverOnTouchStart }
 export { openMenuModalOnMouseEnter }

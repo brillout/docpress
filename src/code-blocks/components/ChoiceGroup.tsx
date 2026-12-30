@@ -1,4 +1,5 @@
 export { ChoiceGroup, ChoiceGroupContainer }
+export { getStyleChoices }
 
 import type { ChoiceGroup as TChoiceGroup, ChoiceGroupWithParent } from '../types.js'
 import React, { useEffect, useId, useRef, useState } from 'react'
@@ -7,6 +8,7 @@ import { useCurrentSelection } from '../hooks/useCurrentSelection.js'
 import { useRestoreScroll } from '../hooks/useRestoreScroll.js'
 import { getAvailableChoice } from '../utils/getAvailableChoice.js'
 import { cls } from '../../utils/cls.js'
+import { css } from '../../utils/css.js'
 import { assert } from '../../utils/assert.js'
 import './ChoiceGroup.css'
 
@@ -56,6 +58,20 @@ function ChoiceGroup({ children, choiceGroup }: { children: React.ReactNode; cho
       {children}
     </div>
   )
+}
+
+// In CSS, so that the first paint has the stored choice (initializeChoiceGroup() selects it before hydration)
+function getStyleChoices(numberOfChoices: number) {
+  return Array.from({ length: numberOfChoices }, (_, i) => {
+    const nth = `nth-of-type(${i + 1})`
+    return css`
+.choice-group > select:has(option:${nth}:not(:checked)) ~ .choice:${nth} {
+  display: none;
+}
+.choice-group-container .choice-select__list:has(.choice-select__option:${nth} .choice-select__radio:checked) {
+  --choice-index: ${i};
+}`
+  }).join('')
 }
 
 const OPTION_HEIGHT = 26

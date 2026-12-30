@@ -37,6 +37,7 @@ import {
 } from './MenuModal/toggleMenuModal.js'
 import { MenuModal } from './MenuModal.js'
 import { autoScrollNav_SSR } from './autoScrollNav.js'
+import { getStyleChoices } from './code-blocks/components/ChoiceGroup.js'
 import { initializeChoiceGroup_SSR } from './code-blocks/hooks/useCurrentSelection.js'
 import { SearchLink } from './docsearch/SearchLink.js'
 import { css } from './utils/css.js'
@@ -110,7 +111,9 @@ function LayoutHeader({
 
 function Layout({ children }: { children: React.ReactNode }) {
   const pageContext = usePageContext()
-  const { isLandingPage, pageDesign, navItemsDetached } = pageContext.resolved
+  const { isLandingPage, pageDesign, navItemsDetached, choices } = pageContext.resolved
+  // At least the 4 built-in package managers (CHOICES_BUILT_IN)
+  const numberOfChoicesMax = Math.max(4, ...Object.values(choices ?? {}).map((group) => group.choices.length))
   const isTopNavSticky = !isLandingPage && (pageDesign?.topNavSticky ?? true)
   const isNavLeftAlwaysHidden =
     isLandingPage ||
@@ -127,6 +130,7 @@ function Layout({ children }: { children: React.ReactNode }) {
     >
       {/* Before the markup it styles: the first paint has the right layout */}
       <Style>{getStyleLayout(isNavLeftAlwaysHidden)}</Style>
+      <Style>{getStyleChoices(numberOfChoicesMax)}</Style>
       {/* Focused elements aren't hidden under the sticky top nav (its own don't scroll; for headings, see heading.css) */}
       {isTopNavSticky && (
         <Style>{css`

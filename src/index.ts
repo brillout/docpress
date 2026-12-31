@@ -26,6 +26,6 @@ export { usePageContext } from './utils/usePageContext.js'
 /************/
 /* INTERNAL */
 /************/
-// We provide our own `useMDXComponents()` to enable MDX component injection by setting `providerImportSource` to '@brillout/docpress'.
+// We provide our own `useMDXComponents()` to enable MDX component injection by setting `providerImportSource` to '@gemstack/docpress'.
 // https://mdxjs.com/guides/injecting-components/
 export { useMDXComponents } from './code-blocks/hooks/useMDXComponents.js'

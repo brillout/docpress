@@ -105,7 +105,7 @@ async function transformTsToJs(node: CodeNode, file: VFile) {
       [
         (error as Error).message,
         `Failed to transform the code block at: ${pc.bold(pc.blue(file.path))}, line ${pc.bold(String(codeBlock.position?.start.line))}.`,
-        `This error is usually caused by invalid TypeScript syntax (see detype's error message above). If the syntax error is due to a code diff, you can use ${pc.cyan('// @docpress-replace someVarDedupe someVar')} or ${pc.cyan('// @docpress-uncomment')} — see https://github.com/brillout/docpress#detype`,
+        `This error is usually caused by invalid TypeScript syntax (see detype's error message above). If the syntax error is due to a code diff, you can use ${pc.cyan('// @docpress-replace someVarDedupe someVar')} or ${pc.cyan('// @docpress-uncomment')} — see https://github.com/gemstk/docpress#detype`,
       ].join('\n'),
     )
   }

@@ -12,7 +12,7 @@ if (isBrowser()) {
   ;(window as any).toggleDevMode = toggleDevMode
   console.log(
     [
-      '[@brillout/docpress] DEV MODE',
+      '[@gemstack/docpress] DEV MODE',
       isDevMode() ? 'enabled' : 'disabled',
       !isLocalhost() && '— run window.toggleDevMode() to toggle DEV MODE',
     ]

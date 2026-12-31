@@ -170,9 +170,25 @@
       padding-bottom: 12px;
     }
   }
-  /* The menu is for going to another page: the current one's sections would bury the others */
+  /* The current page's sections, indented under it */
   .nav-item-level-3 {
-    display: none;
+    padding: 4px 10px 4px 24px;
+    border-radius: var(--dp-radius-md);
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--dp-color-muted);
+    overflow-wrap: anywhere;
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        color: var(--dp-color-heading);
+        background: color-mix(in srgb, var(--dp-color-text) 7%, transparent);
+      }
+    }
+    /* Touch: rows are comfortable targets (44px) */
+    @media (pointer: coarse) {
+      padding-top: 12px;
+      padding-bottom: 12px;
+    }
   }
   .nav-item-level-4 {
     padding: 16px 10px 4px;

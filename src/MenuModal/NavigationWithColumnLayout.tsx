@@ -14,7 +14,7 @@ import { css } from '../utils/css.js'
 
 const marginBottomOnExpand = 15
 // Desktop: the menu is a panel sized to its columns (MenuModal.tsx)
-const menuColumnWidth = 228
+const menuColumnWidth = 256
 const menuColumnGap = 16
 const menuPaddingX = 18
 const menuMarginX = 16

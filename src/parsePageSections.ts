@@ -15,7 +15,7 @@ type PageSection = {
 
 function parsePageSections(): PluginOption {
   return {
-    name: '@brillout/docpress:parsePageSections',
+    name: '@gemstack/docpress:parsePageSections',
     enforce: 'pre',
     transform: async (code: string, id: string) => {
       if (!id.endsWith('+Page.mdx')) {

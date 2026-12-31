@@ -9,14 +9,14 @@
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
     "@vitejs/plugin-react": "^6.0.0",
-    "@brillout/docpress": "workspace:^",
+    "@gemstack/docpress": "workspace:^",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "typescript": "^7.0.2",
     "vike": "^0.4.255",
     "vite": "^8.0.8"
   },
-  "// Help Vite resolve the dependencies of @brillout/docpress for optimizeDeps": "",
+  "// Help Vite resolve the dependencies of @gemstack/docpress for optimizeDeps": "",
   "devDependencies": {
     "@docsearch/react": "link:../src/node_modules/@docsearch/react/"
   },

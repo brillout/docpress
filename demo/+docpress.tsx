@@ -1,6 +1,6 @@
 export { config as default }
 
-import type { Config } from '@brillout/docpress'
+import type { Config } from '@gemstack/docpress'
 import logo from './assets/logo.svg'
 import favicon from './assets/favicon.svg'
 import { headings, headingsDetached, categories } from './headings'
@@ -17,7 +17,7 @@ const config: Config = {
   navLogoSize: 35,
   favicon,
 
-  github: 'https://github.com/brillout/docpress',
+  github: 'https://github.com/gemstk/docpress',
   discord: 'https://example.org/some-discord-invite',
   twitter: '@brillout',
   bluesky: 'vike.dev',

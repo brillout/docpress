@@ -1,6 +1,6 @@
 export { TopNavigation }
 
-import { iconGear, iconSeedling, iconLoudspeaker, iconCoin, MenuToggle } from '@brillout/docpress'
+import { iconGear, iconSeedling, iconLoudspeaker, iconCoin, MenuToggle } from '@gemstack/docpress'
 import React from 'react'
 
 function TopNavigation() {

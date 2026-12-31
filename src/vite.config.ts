@@ -41,17 +41,17 @@ const config: UserConfig = {
   root,
   plugins: [
     parsePageSections(),
-    mdx({ rehypePlugins, remarkPlugins, providerImportSource: '@brillout/docpress' }) as PluginOption,
+    mdx({ rehypePlugins, remarkPlugins, providerImportSource: '@gemstack/docpress' }) as PluginOption,
     react(),
     // TEMPORARY WORKAROUND, see getHighlighter.ts
     warmUpHighlighter(),
   ],
   optimizeDeps: {
     include: ['react', 'react-dom', 'react-dom/client'],
-    exclude: ['@brillout/docpress'],
+    exclude: ['@gemstack/docpress'],
   },
   ssr: {
-    noExternal: ['@brillout/docpress', '@docsearch/react'],
+    noExternal: ['@gemstack/docpress', '@docsearch/react'],
   },
   // Suppress following warning:
   // ```

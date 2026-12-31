@@ -4,10 +4,10 @@ export default {
 
 function tolerateError({ logText }) {
   return [
-    // [12:33:38.464][/demo/test-dev.test.ts][pnpm run dev][stderr] Cannot optimize dependency: @brillout/docpress/renderer/onRenderClient, present in 'optimizeDeps.include'
-    'Cannot optimize dependency: @brillout/docpress/renderer/onRenderClient',
-    // [10:18:25.341][/demo/test-dev.test.ts][pnpm run dev][stderr] Cannot optimize dependency: @brillout/docpress/Layout, present in 'optimizeDeps.include'
-    'Cannot optimize dependency: @brillout/docpress/Layout',
+    // [12:33:38.464][/demo/test-dev.test.ts][pnpm run dev][stderr] Cannot optimize dependency: @gemstack/docpress/renderer/onRenderClient, present in 'optimizeDeps.include'
+    'Cannot optimize dependency: @gemstack/docpress/renderer/onRenderClient',
+    // [10:18:25.341][/demo/test-dev.test.ts][pnpm run dev][stderr] Cannot optimize dependency: @gemstack/docpress/Layout, present in 'optimizeDeps.include'
+    'Cannot optimize dependency: @gemstack/docpress/Layout',
     // No internet connection =>
     // ```shell
     // [14:04:01.158][/test-preview.test.ts][pnpm run preview][Browser Error] Failed to load resource: net::ERR_INTERNET_DISCONNECTED

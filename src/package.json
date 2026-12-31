@@ -1,10 +1,10 @@
 {
-  "name": "@brillout/docpress",
+  "name": "@gemstack/docpress",
   "version": "0.17.9",
   "type": "module",
   "scripts": {
     "======== Build": "",
-    "// Build vite.config.ts, +config.ts, and the CLI (other files don't need to be built as @brillout/docpress is noExternal)": "",
+    "// Build vite.config.ts, +config.ts, and the CLI (other files don't need to be built as @gemstack/docpress is noExternal)": "",
     "build": "rm -rf dist/ && tsc --project tsconfig.build.json",
     "======== Develop": "",
     "// Typecheck": "",
@@ -83,7 +83,7 @@
     "vike": "^0.4.255",
     "vite": "^8.0.8"
   },
-  "repository": "https://github.com/brillout/docpress",
+  "repository": "https://github.com/gemstk/docpress",
   "license": "MIT",
   "publishConfig": {
     "access": "public"

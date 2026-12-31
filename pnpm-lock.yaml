@@ -11,15 +11,15 @@ importers:
       '@biomejs/biome':
         specifier: ^1.9.4
         version: 1.9.4
-      '@brillout/docpress':
-        specifier: workspace:^
-        version: link:src
       '@brillout/release-me':
         specifier: ^0.5.16
         version: 0.5.16(conventional-commits-filter@5.0.0)
       '@brillout/test-e2e':
         specifier: ^0.6.20
         version: 0.6.20
+      '@gemstack/docpress':
+        specifier: workspace:^
+        version: link:src
       playwright-chromium:
         specifier: 1.65.1
         version: 1.65.1
@@ -32,7 +32,7 @@ importers:
 
   demo:
     dependencies:
-      '@brillout/docpress':
+      '@gemstack/docpress':
         specifier: workspace:^
         version: link:../src
       '@types/node':

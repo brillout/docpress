@@ -7,13 +7,13 @@ import type { PageSection } from './parsePageSections.js'
 import type { Resolved } from './resolvePageContext.js'
 
 const config = {
-  name: '@brillout/docpress',
+  name: '@gemstack/docpress',
   require: { vike: '>=0.4.234' },
   vite: viteConfig as Record<string, unknown>,
   prerender: { noExtraDir: true },
-  onRenderHtml: 'import:@brillout/docpress/renderer/onRenderHtml:onRenderHtml',
-  onRenderClient: 'import:@brillout/docpress/renderer/onRenderClient:onRenderClient',
-  onCreatePageContext: 'import:@brillout/docpress/renderer/onCreatePageContext:onCreatePageContext',
+  onRenderHtml: 'import:@gemstack/docpress/renderer/onRenderHtml:onRenderHtml',
+  onRenderClient: 'import:@gemstack/docpress/renderer/onRenderClient:onRenderClient',
+  onCreatePageContext: 'import:@gemstack/docpress/renderer/onCreatePageContext:onCreatePageContext',
   clientRouting: true,
   hydrationCanBeAborted: true,
   meta: {

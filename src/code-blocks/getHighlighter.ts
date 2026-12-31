@@ -69,7 +69,7 @@ async function createHighlighter(
 // plugins take a significant share of the build time, which the ~0.5s of grammar loading does for small builds.
 function warmUpHighlighter(): Plugin {
   return {
-    name: '@brillout/docpress:warmUpHighlighter',
+    name: '@gemstack/docpress:warmUpHighlighter',
     async configResolved() {
       await getHighlighter(highlighterOptions)
     },

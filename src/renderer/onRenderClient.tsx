@@ -58,6 +58,10 @@ async function onRenderClient(pageContext: PageContextClient) {
   if (!pageContext.isHydration) {
     endNavSwitching()
     announcer.textContent = document.title
+    // "Previous" and "Next" are the same elements on the new page: the focus would stay at its end
+    if (document.activeElement?.closest('.page-pagination')) {
+      document.getElementById('main-content')?.focus({ preventScroll: true })
+    }
   }
 
   autoScrollNav(!pageContext.isHydration)

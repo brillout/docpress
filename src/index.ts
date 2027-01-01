@@ -8,8 +8,8 @@ export {
   FileAdded,
   FileRemoved,
   ImportMeta,
-  Emoji,
   Tabs,
+  DocsOverview,
 } from './components/index.js'
 export { MenuToggle } from './Layout.js'
 export * from './components/Note.js'
@@ -20,7 +20,7 @@ export type { Config } from './types/Config.js'
 export type { HeadingDefinition, HeadingDetachedDefinition } from './types/Heading.js'
 // The only place usePageContext() is used at:
 // https://github.com/vikejs/vike/blob/0b1b109f64aafbed23a1c2ac2630e6146a270ec0/packages/vike.dev/components/CommunityNote.tsx#L4
-export { usePageContext } from './renderer/usePageContext.js'
+export { usePageContext } from './utils/usePageContext.js'
 
 // The following are used internally by DocPress — users (should) never use these exports
 /************/

@@ -3,16 +3,19 @@ export { usePageContext }
 
 import React, { useContext } from 'react'
 import type { PageContext } from 'vike/types'
-import { getGlobalObject } from '../utils/getGlobalObject.js'
+import { assert } from './assert.js'
+import { getGlobalObject } from './getGlobalObject.js'
 
 const globalObject = getGlobalObject('usePageContext.ts', {
-  Ctx: React.createContext<PageContext>(undefined as any),
+  Ctx: React.createContext<PageContext | undefined>(undefined),
 })
 
 function usePageContext(): PageContext {
   const pageContext = useContext(globalObject.Ctx)
+  assert(pageContext !== undefined)
   return pageContext
 }
+
 function PageContextProvider({
   pageContext,
   children,

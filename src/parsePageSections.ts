@@ -36,40 +36,64 @@ function transform(code: string) {
 function extractPageSections(code: string) {
   const pageSections: PageSection[] = []
   let isCodeBlock = false
-  const codeNew = code
-    .split('\n')
-    .map((line) => {
-      // Skip code blocks, e.g.
-      // ~~~md
-      // # Markdown Example
-      // Bla
-      // ~~~
-      if (line.startsWith('~~~') || line.startsWith('```')) {
-        isCodeBlock = !isCodeBlock
-        return line
-      }
-      if (isCodeBlock) {
-        return line
-      }
+  const entries: (string | ParsedHeadingLine)[] = []
+  const explicitIds = new Set<string>()
+  const reservedIds = new Set<string>()
 
-      if (
-        line.startsWith('#')
-        /* TO-DO/eventually: implement.
-        || line.startsWith('<h2')
-        */
-      ) {
-        const { pageSectionId, pageSectionLevel, pageSectionTitle, headingHtml } = parsePageSection(line)
-        pageSections.push({ pageSectionId, pageSectionLevel, pageSectionTitle })
-        return headingHtml
-      }
+  for (const line of code.split('\n')) {
+    // Skip code blocks, e.g.
+    // ~~~md
+    // # Markdown Example
+    // Bla
+    // ~~~
+    if (line.startsWith('~~~') || line.startsWith('```')) {
+      isCodeBlock = !isCodeBlock
+      entries.push(line)
+      continue
+    }
+    if (
+      isCodeBlock ||
+      !line.startsWith('#')
+      /* TO-DO/eventually: implement.
+      && !line.startsWith('<h2')
+      */
+    ) {
+      entries.push(line)
+      continue
+    }
+    const parsed = parseHeadingLine(line)
+    const naturalId = determineSectionUrlHash(parsed.customAnchor ?? parsed.pageSectionTitle)
+    if (naturalId !== null) {
+      reservedIds.add(naturalId)
+      if (parsed.customAnchor !== null) explicitIds.add(naturalId)
+    }
+    entries.push(parsed)
+  }
 
-      return line
+  const assignedIds = new Set<string>()
+  const codeNew = entries
+    .map((entry) => {
+      if (typeof entry === 'string') return entry
+      const { pageSectionId, pageSectionLevel, pageSectionTitle, headingHtml } = buildPageSection(
+        entry,
+        explicitIds,
+        reservedIds,
+        assignedIds,
+      )
+      pageSections.push({ pageSectionId, pageSectionLevel, pageSectionTitle })
+      return headingHtml
     })
     .join('\n')
   return { codeNew, pageSections }
 }
 
-function parsePageSection(line: string): PageSection & { headingHtml: string } {
+type ParsedHeadingLine = {
+  pageSectionLevel: number
+  pageSectionTitle: string
+  customAnchor: string | null
+}
+
+function parseHeadingLine(line: string): ParsedHeadingLine {
   const [lineBegin, ...lineWords] = line.split(' ')
   assert(lineBegin!.split('#').join('') === '', { line, lineWords })
   const pageSectionLevel = lineBegin!.length
@@ -78,25 +102,41 @@ function parsePageSection(line: string): PageSection & { headingHtml: string } {
   assert(!titleMdx.startsWith(' '), { line, lineWords })
   assert(titleMdx, { line, lineWords })
 
-  let pageSectionTitle = titleMdx
-  let anchor = titleMdx
-  {
-    // Support custom anchor: `## Some Title{#custom-anchor}`
-    const customAnchor = /(?<={#).*(?=})/g.exec(titleMdx)?.[0]
-    if (customAnchor) {
-      anchor = customAnchor
-      pageSectionTitle = titleMdx.replace(/{#.*}/g, '')
-    }
+  // Support custom anchor: `## Some Title{#custom-anchor}`
+  const customAnchor = /(?<={#).*(?=})/g.exec(titleMdx)?.[0] ?? null
+  const pageSectionTitle = customAnchor !== null ? titleMdx.replace(/{#.*}/g, '').trimEnd() : titleMdx
+  return { pageSectionLevel, pageSectionTitle, customAnchor }
+}
+
+function buildPageSection(
+  { pageSectionLevel, pageSectionTitle, customAnchor }: ParsedHeadingLine,
+  explicitIds: Set<string>,
+  reservedIds: Set<string>,
+  assignedIds: Set<string>,
+): PageSection & { headingHtml: string } {
+  const baseId = determineSectionUrlHash(customAnchor ?? pageSectionTitle)
+  let pageSectionId: string | null
+  if (baseId === null) {
+    pageSectionId = null
+  } else if (customAnchor !== null) {
+    pageSectionId = baseId
+    assignedIds.add(baseId)
+  } else if (!assignedIds.has(baseId) && !explicitIds.has(baseId)) {
+    pageSectionId = baseId
+    assignedIds.add(baseId)
+  } else {
+    let suffix = 1
+    while (reservedIds.has(`${baseId}-${suffix}`) || assignedIds.has(`${baseId}-${suffix}`)) suffix++
+    pageSectionId = `${baseId}-${suffix}`
+    assignedIds.add(pageSectionId)
   }
-  const pageSectionId = determineSectionUrlHash(anchor)
 
   const titleParsed = parseMarkdownMini(pageSectionTitle)
   assert(pageSectionId === null || pageSectionId.length > 0)
   const headingId = pageSectionId === null ? '' : ` id="${pageSectionId}"`
   const headingHtml = `<h${pageSectionLevel}${headingId}>${titleParsed}</h${pageSectionLevel}>`
 
-  const pageSection = { pageSectionLevel, pageSectionTitle, pageSectionId, headingHtml }
-  return pageSection
+  return { pageSectionLevel, pageSectionTitle, pageSectionId, headingHtml }
 }
 
 function parseMarkdownMini(titleMarkdown: string): string {

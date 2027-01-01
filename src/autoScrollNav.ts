@@ -1,36 +1,28 @@
 export { autoScrollNav }
 export { autoScrollNav_SSR }
 
-// - WARNING: We cannot use TypeScript here because we serialize the function.
-// - We have to save & restore `document.documentElement.scrollTop` because scrollIntoView() scrolls the main view. (I don't know why).
-//   - Failed alternatives:
-//     - scrollIntoViewIfNeeded() (https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollIntoViewIfNeeded) would work (it doesn't scroll the main view) but Firefox doesn't support it.
-//     - Doesn't work: the scrolling is off by hundreds of px (I guess because this function runs too early while the page is still rendering).
-//       ```js
-//       const offset = navLink.offsetTop - (window.innerHeight / 2)
-//       navigationContainerEl.scrollTop = offset
-//       ```
-//     - Doesn't work: scrollIntoView() still scrolls the main view
-//       ```js
-//       const overflowOriginal = document.documentElement.style.overflow
-//       document.documentElement.style.overflow = 'hidden'
-//       // ...
-//       document.documentElement.style.overflow = overflowOriginal
-//       ```
+// - WARNING: `autoScrollNav` is serialized via `.toString()` for SSR inline execution, so keep it self-contained with
+//   no TypeScript annotations and no `{}` blocks (server and client transpile blocks differently).
+// - Not `scrollIntoView()`: it also scrolls the main view, and it moves the starting point of the keyboard's Tab navigation
+//   (the first Tab would skip the top nav).
 const autoScrollNav_SSR = `autoScrollNav();${autoScrollNav.toString()}`
-function autoScrollNav() {
+// `isClientNavigation`: the current link may be the one the user just clicked, it must not move under the pointer
+function autoScrollNav(isClientNavigation = false) {
   const nav = document.querySelector('#nav-left .navigation-content')
-  if (!nav) return
-  const href = window.location.pathname
-  const navLinks = Array.from(nav.querySelectorAll(`a[href="${href}"]`))
-  const navLink = navLinks[0]
-  if (!navLink) return
-
-  const scrollTopOriginal = document.documentElement.scrollTop
-  navLink.scrollIntoView({
-    behavior: 'instant',
-    block: 'center',
-    inline: 'start',
-  })
-  document.documentElement.scrollTop = scrollTopOriginal
+  const navLink = nav?.querySelector(`a[href="${window.location.pathname}"]`)
+  const container = nav?.closest('#navigation-container')
+  // Pages without a left-nav link or #navigation-container (e.g. landing page or hidden nav)
+  if (!navLink || !container) return
+  const linkRect = navLink.getBoundingClientRect()
+  const containerRect = container.getBoundingClientRect()
+  // 20px: the container's fading edges; on client nav the clicked link stays still even at the edge
+  const edge = 20
+  const pad = isClientNavigation ? 0 : edge
+  if (linkRect.top >= containerRect.top + pad && linkRect.bottom <= containerRect.bottom - pad) return
+  const isPartlyVisible =
+    isClientNavigation && linkRect.bottom > containerRect.top && linkRect.top < containerRect.bottom
+  const below = linkRect.bottom - (containerRect.bottom - edge)
+  const nudge = below > 0 ? below : -(containerRect.top + edge - linkRect.top)
+  const center = linkRect.top - containerRect.top - (container.clientHeight - linkRect.height) / 2
+  container.scrollTop += isPartlyVisible ? nudge : center
 }

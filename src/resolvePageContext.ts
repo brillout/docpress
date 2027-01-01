@@ -33,14 +33,9 @@ function resolvePageContext(pageContext: PageContextServer) {
   const { urlPathname } = pageContext
   const pageSections = pageContext.config.pageSectionsExport ?? []
 
-  {
-    const { headings, headingsDetached } = config
-    assertHeadingsDefinition([...headings, ...headingsDetached])
-  }
+  assertHeadingsDefinition([...config.headings, ...config.headingsDetached])
 
-  const ret = getHeadingsResolved(config)
-  const { headingsDetachedResolved } = ret
-  let { headingsResolved } = ret
+  const { headingsResolved, headingsDetachedResolved } = getHeadingsResolved(config)
 
   const { activeHeading, isDetachedPage, activeCategoryName } = getActiveHeading(
     headingsResolved,
@@ -65,10 +60,11 @@ function resolvePageContext(pageContext: PageContextServer) {
     const navItemsPageSections = pageSectionsResolved
       .filter((pageSection) => pageSection.pageSectionLevel === 2)
       .map(pageSectionToNavItem)
-    navItemsAll = headingsResolved.map(headingToNavItem)
+    const hasTopNavigation = Boolean(config.topNavigation)
+    navItemsAll = headingsResolved.map((heading) => headingToNavItem(heading, hasTopNavigation))
     determineNavItemsColumnLayout(navItemsAll)
     if (isDetachedPage) {
-      navItemsDetached = [headingToNavItem(activeHeading), ...navItemsPageSections]
+      navItemsDetached = [headingToNavItem(activeHeading, hasTopNavigation), ...navItemsPageSections]
     } else {
       const activeHeadingIndex = navItemsAll.findIndex((navItem) => navItem.url === urlPathname)
       assert(activeHeadingIndex >= 0)
@@ -83,6 +79,20 @@ function resolvePageContext(pageContext: PageContextServer) {
 
   const choices = config.choices && resolveChoices(config.choices)
 
+  // "On this page": the page's `##` and `###` headings
+  const tocItems: { id: string; title: string; level: number }[] = []
+  for (const pageSection of pageSections) {
+    if (pageSection.pageSectionId !== null && [2, 3].includes(pageSection.pageSectionLevel)) {
+      tocItems.push({
+        id: pageSection.pageSectionId,
+        title: pageSection.pageSectionTitle,
+        level: pageSection.pageSectionLevel,
+      })
+    }
+  }
+
+  const { categories, breadcrumb, pagePrev, pageNext } = getPageNavigation(headingsResolved, urlPathname)
+
   const resolved = {
     navItemsAll,
     navItemsDetached,
@@ -93,20 +103,65 @@ function resolvePageContext(pageContext: PageContextServer) {
     documentTitle,
     activeCategoryName,
     choices,
+    tocItems,
+    categories,
+    breadcrumb,
+    pagePrev,
+    pageNext,
   }
   return resolved
 }
 
-function headingToNavItem(heading: HeadingResolved | HeadingDetachedResolved): NavItem {
+// The navigation's categories (level-1 headings) with their pages, and the page's place in it: its category and group
+// (breadcrumb), and the pages before and after it
+function getPageNavigation(headings: HeadingResolved[], urlPathname: string) {
+  type PageLink = { url: string; title: string }
+  const categories: {
+    title: string
+    titleIcon?: string
+    color?: string
+    description?: string
+    pages: PageLink[]
+    isCurrent: boolean
+  }[] = []
+  const pages: PageLink[] = []
+  let breadcrumb: string[] = []
+  let group: string | null = null
+  for (const heading of headings) {
+    if (heading.level === 1) {
+      const { titleInNav: title, titleIcon, color, description } = heading
+      categories.push({ title, titleIcon, color, description, pages: [], isCurrent: false })
+      group = null
+    }
+    if (heading.level === 4) group = heading.titleInNav
+    if (heading.level === 2 && typeof heading.url === 'string' && heading.url !== '' && heading.url !== '/') {
+      const page = { url: heading.url, title: heading.titleInNav }
+      const category = categories[categories.length - 1]
+      category?.pages.push(page)
+      if (heading.url === urlPathname) {
+        breadcrumb = [category?.title ?? null, group].filter((title) => title !== null)
+        if (category) category.isCurrent = true
+      }
+      pages.push(page)
+    }
+  }
+  const index = pages.findIndex((page) => page.url === urlPathname)
+  // Detached pages (not in the navigation) have neither
+  const pagePrev: PageLink | null = index > 0 ? (pages[index - 1] ?? null) : null
+  const pageNext: PageLink | null = index !== -1 ? (pages[index + 1] ?? null) : null
+  return { categories, breadcrumb, pagePrev, pageNext }
+}
+
+function headingToNavItem(heading: HeadingResolved | HeadingDetachedResolved, hasTopNavigation: boolean): NavItem {
   return {
     level: heading.level,
     url: heading.url,
     title: heading.title,
     titleInNav: heading.titleInNav,
-    menuModalFullWidth: heading.menuModalFullWidth,
+    // Separate menu panels need custom topNavigation MenuToggles; without them every category stays in the Docs menu
+    menuModalFullWidth: hasTopNavigation ? heading.menuModalFullWidth : undefined,
     color: heading.color,
     titleIcon: heading.titleIcon,
-    titleIconStyle: heading.titleIconStyle,
   }
 }
 function headingToLinkData(heading: HeadingResolved | HeadingDetachedResolved): LinkData {
@@ -137,15 +192,11 @@ function getTitles(activeHeading: HeadingResolved | HeadingDetachedResolved, url
   const isLandingPage = urlPathname === '/'
 
   const { title } = activeHeading
-  let pageTitle = isLandingPage ? null : title
+  const pageTitle = isLandingPage ? null : title
   let documentTitle = activeHeading.titleDocument || jsxToTextContent(parseMarkdownMini(title))
 
   if (!isLandingPage) {
     documentTitle += ' | ' + config.name
-  }
-
-  if (isLandingPage) {
-    pageTitle = null
   }
 
   return { documentTitle, isLandingPage, pageTitle }
@@ -231,25 +282,18 @@ function getHeadingsResolved(config: {
   headingsResolved: HeadingResolved[]
   headingsDetachedResolved: HeadingDetachedResolved[]
 } {
-  const headingsWithoutBreadcrumb: Omit<HeadingResolved, 'linkBreadcrumb'>[] = config.headings.map(
-    (heading: HeadingDefinition) => {
-      const titleInNav = heading.titleInNav || heading.title
-      const headingResolved: Omit<HeadingResolved, 'linkBreadcrumb'> = {
-        ...heading,
-        titleInNav,
-      }
-      return headingResolved
-    },
-  )
-
   const headingsResolved: HeadingResolved[] = []
-  headingsWithoutBreadcrumb.forEach((heading) => {
-    const linkBreadcrumb = getHeadingsBreadcrumb(heading, headingsResolved)
-    headingsResolved.push({
+  for (const heading of config.headings) {
+    const titleInNav = heading.titleInNav || heading.title
+    const headingResolved: Omit<HeadingResolved, 'linkBreadcrumb'> = {
       ...heading,
-      linkBreadcrumb,
+      titleInNav,
+    }
+    headingsResolved.push({
+      ...headingResolved,
+      linkBreadcrumb: getHeadingsBreadcrumb(headingResolved, headingsResolved),
     })
-  })
+  }
 
   const headingsDetachedResolved = config.headingsDetached.map((headingsDetached) => {
     const { url } = headingsDetached

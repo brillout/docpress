@@ -2,36 +2,21 @@ export { initOnNavigation }
 
 import { isBrowser } from '../utils/isBrowser.js'
 import { closeMenuModal } from '../MenuModal/toggleMenuModal.js'
-import { unexpandNav } from '../Layout.js'
-
-function onNavigation() {
-  closeMenuModal()
-  unexpandNav()
-}
 
 function initOnNavigation() {
   if (!isBrowser()) return
-  document.addEventListener('click', (ev) => onLinkClick(ev, onNavigation))
+  document.addEventListener('click', onLinkClick)
   // It's redundant as onLinkClick() should be enough, but just to be sure.
-  addEventListener('hashchange', onNavigation)
+  addEventListener('hashchange', closeMenuModal)
 }
 
-function onLinkClick(ev: MouseEvent, callback: () => void) {
+function onLinkClick(ev: MouseEvent) {
   if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return
-  const linkTag = findLinkTag(ev.target as HTMLElement)
+  // Clicks on document or non-element nodes cannot target an anchor element
+  if (!(ev.target instanceof Element)) return
+  const linkTag = ev.target.closest('a[href]')
   if (!linkTag) return
   const href = linkTag.getAttribute('href')
-  if (!href) return
-  if (!href.startsWith('/') && !href.startsWith('#')) return
-  callback()
-}
-function findLinkTag(target: HTMLElement): null | HTMLElement {
-  while (target.tagName !== 'A') {
-    const { parentNode } = target
-    if (!parentNode) {
-      return null
-    }
-    target = parentNode as HTMLElement
-  }
-  return target
+  if (href === null || (!href.startsWith('/') && !href.startsWith('#'))) return
+  closeMenuModal()
 }

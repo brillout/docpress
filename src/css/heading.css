@@ -105,9 +105,10 @@
     top: 0;
     bottom: 0;
     margin: auto 0;
-    left: calc(var(--hash-offset) - 22px);
-    width: 16px;
-    height: 16px;
+    /* In the middle of the page's side padding (20px) */
+    left: 9px;
+    width: 14px;
+    height: 14px;
   }
   .doc-page h2[id]:hover:not(.heading-link-copied)::before,
   .doc-page h3[id]:hover:not(.heading-link-copied)::before {
